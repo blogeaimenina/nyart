@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "CloudProject": {
+      "title": "CloudProject",
+      "description": "Drawing project metadata synced to Firebase Firestore under a user's private collection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Project title (1 to 100 characters)."
+        },
+        "width": {
+          "type": "integer",
+          "description": "Canvas width in pixels (128 to 4096)."
+        },
+        "height": {
+          "type": "integer",
+          "description": "Canvas height in pixels (128 to 4096)."
+        },
+        "backgroundType": {
+          "type": "string",
+          "enum": ["WHITE", "TRANSPARENT", "COLOR"],
+          "description": "Canvas background mode."
+        },
+        "backgroundColor": {
+          "type": "integer",
+          "description": "ARGB background color integer."
+        },
+        "layerCount": {
+          "type": "integer",
+          "description": "Number of layers in the project (1 to 32)."
+        },
+        "thumbnailBase64": {
+          "type": "string",
+          "description": "Compact preview thumbnail encoded as Base64 PNG/JPEG."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on create/update."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "width",
+        "height",
+        "backgroundType",
+        "backgroundColor",
+        "layerCount",
+        "thumbnailBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudLayer": {
+      "title": "CloudLayer",
+      "description": "Single bitmap layer document belonging to a user's drawing project.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Denormalized owner Firebase Auth UID."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent project document ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Layer display name (1 to 80 characters)."
+        },
+        "orderIndex": {
+          "type": "integer",
+          "description": "Layer stacking order (0 to 31)."
+        },
+        "visible": {
+          "type": "boolean",
+          "description": "Whether the layer is visible."
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "Whether the layer is locked against editing."
+        },
+        "opacity": {
+          "type": "number",
+          "description": "Layer opacity between 0.0 and 1.0."
+        },
+        "imageBase64": {
+          "type": "string",
+          "description": "Compressed layer image encoded as Base64 PNG/WebP."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on create/update."
+        }
+      },
+      "required": [
+        "userId",
+        "projectId",
+        "name",
+        "orderIndex",
+        "visible",
+        "locked",
+        "opacity",
+        "imageBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/CloudProject"
+      },
+      "description": "Private drawing projects owned by each authenticated user."
+    },
+    "/users/{userId}/projects/{projectId}/layers/{layerId}": {
+      "schema": {
+        "$ref": "#/entities/CloudLayer"
+      },
+      "description": "Individual raster layers belonging to a synced drawing project."
+    }
+  }
+}

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nyart Web — Ateliê de Pintura</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- BARRA SUPERIOR -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-badge" aria-hidden="true">🎨</div>
+        <div>
+          <strong class="brand-title">Nyart</strong>
+          <span class="brand-sub">Web Studio</span>
+        </div>
+        <input id="projectNameInput" class="project-name-input" type="text" value="Meu Desenho" maxlength="100" aria-label="Nome do projeto" />
+      </div>
+
+      <div class="top-actions">
+        <button id="btnNewProject" class="btn-chip" title="Novo projeto">✨ Novo</button>
+        <button id="btnOpenProjects" class="btn-chip" title="Projetos salvos">📁 Projetos</button>
+        <button id="btnSaveProject" class="btn-chip primary" title="Salvar projeto">💾 Salvar</button>
+        <div class="divider-v"></div>
+        <button id="btnUndo" class="btn-icon" title="Desfazer (Ctrl+Z)">↩️</button>
+        <button id="btnRedo" class="btn-icon" title="Refazer (Ctrl+Y)">↪️</button>
+        <div class="divider-v"></div>
+        <button id="btnZoomOut" class="btn-icon" title="Diminuir zoom">➖</button>
+        <button id="btnZoomFit" class="btn-chip" title="Ajustar à tela"><span id="zoomLabel">100%</span></button>
+        <button id="btnZoomIn" class="btn-icon" title="Aumentar zoom">➕</button>
+        <button id="btnLockZoom" class="btn-chip" title="Travar zoom/pan">🔓 Livre</button>
+        <div class="divider-v"></div>
+        <button id="btnImportImg" class="btn-chip" title="Importar imagem como camada">🖼️ Importar</button>
+        <input id="fileImportImg" type="file" accept="image/*" hidden />
+        <button id="btnRemoveBg" class="btn-chip" title="Tirar fundo">✂️ Tirar fundo</button>
+        <button id="btnExtractLine" class="btn-chip" title="Extrair linha (Lineart)">🪄 Extrair linha</button>
+        <button id="btnClearLayer" class="btn-icon" title="Limpar camada atual">🧹</button>
+        <div class="divider-v"></div>
+        <button id="btnExportPng" class="btn-chip mint" title="Baixar PNG">PNG</button>
+        <button id="btnExportJpg" class="btn-chip" title="Baixar JPG">JPG</button>
+        <button id="btnExportNyart" class="btn-chip" title="Baixar arquivo .nyart.json">.nyart</button>
+        <button id="btnImportNyart" class="btn-chip" title="Abrir arquivo .nyart.json">Abrir .nyart</button>
+        <input id="fileImportNyart" type="file" accept=".json,.nyart.json" hidden />
+        <div class="divider-v"></div>
+        <button id="btnCloudStatus" class="btn-chip lilac" title="Nuvem Firebase e Configurações">☁️ Nuvem</button>
+        <button id="btnToggleTheme" class="btn-icon" title="Tema claro/escuro">🌙</button>
+      </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main class="workspace-grid">
+      <!-- BARRA DE FERRAMENTAS ESQUERDA -->
+      <aside class="tool-rail" aria-label="Ferramentas de desenho">
+        <button class="tool-btn active" data-tool="pen"><span>🖊️</span><small>Caneta</small></button>
+        <button class="tool-btn" data-tool="pencil"><span>✏️</span><small>Lápis</small></button>
+        <button class="tool-btn" data-tool="soft"><span>🖌️</span><small>Pincel</small></button>
+        <button class="tool-btn" data-tool="marker"><span>🖍️</span><small>Marcador</small></button>
+        <button class="tool-btn" data-tool="airbrush"><span>💨</span><small>Spray</small></button>
+        <button class="tool-btn" data-tool="eraser"><span>🧽</span><small>Borracha</small></button>
+        <button class="tool-btn" data-tool="bucket"><span>🪣</span><small>Balde</small></button>
+        <button class="tool-btn" data-tool="eyedropper"><span>💧</span><small>Gotas</small></button>
+        <button class="tool-btn" data-tool="shape"><span>💖</span><small>Formas</small></button>
+        <button class="tool-btn" data-tool="text"><span>🔤</span><small>Texto</small></button>
+        <button class="tool-btn" data-tool="sticker"><span>✨</span><small>Emojis</small></button>
+      </aside>
+
+      <!-- CANVAS CENTRAL -->
+      <section class="canvas-stage" id="canvasStage">
+        <div id="canvasViewport" class="canvas-viewport">
+          <canvas id="displayCanvas"></canvas>
+        </div>
+        <div id="statusToast" class="status-toast hidden"></div>
+      </section>
+
+      <!-- PAINEL DIREITO (CORES, OPÇÕES & CAMADAS) -->
+      <aside class="side-panel">
+        <!-- Cores & Pincel -->
+        <section class="panel-card">
+          <div class="panel-header">
+            <h3>🎨 Cor & Pincel</h3>
+            <span id="brushSummary" class="badge">14 px • 100%</span>
+          </div>
+          <div class="color-row">
+            <input id="colorPicker" type="color" value="#e04c8a" aria-label="Escolher cor" />
+            <div id="swatchGrid" class="swatch-grid"></div>
+          </div>
+          <label class="slider-label">
+            <span>Espessura</span>
+            <span id="sizeVal">14 px</span>
+          </label>
+          <input id="brushSize" type="range" min="2" max="110" value="14" />
+          <label class="slider-label">
+            <span>Opacidade</span>
+            <span id="opacityVal">100%</span>
+          </label>
+          <input id="brushOpacity" type="range" min="5" max="100" value="100" />
+        </section>
+
+        <!-- Opções contextuais (Formas / Texto / Emojis) -->
+        <section id="shapeOptions" class="panel-card hidden">
+          <div class="panel-header"><h3>💖 Formas</h3></div>
+          <div class="chip-row" id="shapeChips">
+            <button class="mini-chip active" data-shape="heart">Coração</button>
+            <button class="mini-chip" data-shape="star">Estrela</button>
+            <button class="mini-chip" data-shape="circle">Círculo</button>
+            <button class="mini-chip" data-shape="rect">Retângulo</button>
+            <button class="mini-chip" data-shape="triangle">Triângulo</button>
+            <button class="mini-chip" data-shape="line">Linha</button>
+          </div>
+          <label class="toggle-row">
+            <span>Preencher forma</span>
+            <input id="shapeFilled" type="checkbox" />
+          </label>
+        </section>
+
+        <section id="textOptions" class="panel-card hidden">
+          <div class="panel-header"><h3>🔤 Texto (clique na tela)</h3></div>
+          <input id="textInput" class="text-field" type="text" value="Nyart!" placeholder="Digite seu texto" />
+          <select id="textFont" class="text-field">
+            <option value="sans-serif">Padrão</option>
+            <option value="Georgia, serif">Serifada</option>
+            <option value="monospace">Monoespaçada</option>
+            <option value="cursive">Cursiva</option>
+          </select>
+          <div class="row-gap">
+            <label class="toggle-inline"><input id="textBold" type="checkbox" checked /> Negrito</label>
+            <label class="toggle-inline"><input id="textItalic" type="checkbox" /> Itálico</label>
+          </div>
+          <label class="slider-label"><span>Tamanho</span><span id="textSizeVal">56 px</span></label>
+          <input id="textSize" type="range" min="18" max="180" value="56" />
+        </section>
+
+        <section id="stickerOptions" class="panel-card hidden">
+          <div class="panel-header"><h3>✨ Emojis (clique na tela)</h3></div>
+          <label class="slider-label"><span>Tamanho</span><span id="stickerSizeVal">96 px</span></label>
+          <input id="stickerSize" type="range" min="32" max="220" value="96" />
+          <div id="stickerGrid" class="sticker-grid"></div>
+        </section>
+
+        <!-- Camadas -->
+        <section class="panel-card layers-card">
+          <div class="panel-header">
+            <h3>📚 Camadas (<span id="layerCount">1</span>)</h3>
+            <div class="row-gap">
+              <button id="btnAddLayer" class="mini-chip primary">+ Vazia</button>
+              <button id="btnAddColorLayer" class="mini-chip">+ Cor</button>
+            </div>
+          </div>
+
+          <label class="slider-label">
+            <span>Opacidade da camada</span>
+            <span id="layerOpacityVal">100%</span>
+          </label>
+          <input id="layerOpacity" type="range" min="0" max="100" value="100" />
+
+          <div class="row-gap">
+            <button id="btnMergeDown" class="mini-chip">Mesclar abaixo</button>
+            <button id="btnFlattenAll" class="mini-chip">Achatar tudo</button>
+          </div>
+
+          <div id="layerList" class="layer-list"></div>
+
+          <div class="bg-selector">
+            <small>Fundo:</small>
+            <select id="bgMode" class="text-field compact">
+              <option value="WHITE">Branco</option>
+              <option value="TRANSPARENT">Transparente</option>
+              <option value="COLOR">Colorido</option>
+            </select>
+            <input id="bgColorPicker" type="color" value="#ffeef6" />
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- MODAL: NOVO PROJETO -->
+  <dialog id="modalNewProject" class="nyart-modal">
+    <h2>✨ Novo projeto</h2>
+    <label>Nome</label>
+    <input id="newProjName" class="text-field" value="Meu Desenho" maxlength="100" />
+    <label>Tamanho da tela</label>
+    <select id="newProjPreset" class="text-field">
+      <option value="1080x1080">Quadrado (1080 × 1080)</option>
+      <option value="1080x1350">Retrato 4:5 (1080 × 1350)</option>
+      <option value="1920x1080">Paisagem HD (1920 × 1080)</option>
+      <option value="1080x1920">Stories 9:16 (1080 × 1920)</option>
+      <option value="2048x1536">Tablet 4:3 (2048 × 1536)</option>
+      <option value="1240x1754">Folha A4 (1240 × 1754)</option>
+    </select>
+    <label>Fundo inicial</label>
+    <select id="newProjBg" class="text-field">
+      <option value="WHITE">Branco</option>
+      <option value="TRANSPARENT">Transparente</option>
+      <option value="COLOR">Colorido</option>
+    </select>
+    <div class="modal-actions">
+      <button class="btn-chip" data-close>Cancelar</button>
+      <button id="confirmNewProj" class="btn-chip primary">Criar tela</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL: TIRAR FUNDO -->
+  <dialog id="modalRemoveBg" class="nyart-modal">
+    <h2>✂️ Tirar fundo</h2>
+    <p class="hint">Remove a cor de fundo a partir das bordas da camada ativa, gerando transparência.</p>
+    <label class="slider-label"><span>Tolerância</span><span id="rmBgTolVal">38</span></label>
+    <input id="rmBgTol" type="range" min="8" max="120" value="38" />
+    <div class="modal-actions">
+      <button class="btn-chip" data-close>Cancelar</button>
+      <button id="confirmRemoveBg" class="btn-chip primary">Aplicar</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL: EXTRAIR LINHA -->
+  <dialog id="modalExtractLine" class="nyart-modal">
+    <h2>🪄 Extrair linha (Lineart)</h2>
+    <p class="hint">Extrai linhas escuras para uma nova camada transparente no topo, deixando você pintar por baixo sem cobrir os contornos.</p>
+    <label class="slider-label"><span>Limiar de luminância</span><span id="lineThreshVal">155</span></label>
+    <input id="lineThresh" type="range" min="40" max="230" value="155" />
+    <label class="toggle-row">
+      <span>Suavizar ruído</span>
+      <input id="lineSmooth" type="checkbox" checked />
+    </label>
+    <label class="toggle-row">
+      <span>Criar camada de pintura abaixo</span>
+      <input id="linePaintBelow" type="checkbox" checked />
+    </label>
+    <div class="modal-actions">
+      <button class="btn-chip" data-close>Cancelar</button>
+      <button id="confirmExtractLine" class="btn-chip primary">Extrair</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL: PROJETOS SALVOS (LOCAL + NUVEM) -->
+  <dialog id="modalProjects" class="nyart-modal wide">
+    <h2>📁 Projetos salvos</h2>
+    <p class="hint">Projetos locais (IndexedDB no navegador) e projetos sincronizados na nuvem Firebase.</p>
+    <div id="projectsGrid" class="projects-grid"></div>
+    <div class="modal-actions">
+      <button class="btn-chip" data-close>Fechar</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL: NUVEM FIREBASE & CONFIGURAÇÕES -->
+  <dialog id="modalCloud" class="nyart-modal wide">
+    <h2>☁️ Nuvem gratuita (Firebase)</h2>
+    <p class="hint">
+      Cole abaixo a configuração Web do seu projeto Firebase (salva apenas no seu navegador) e o ID do banco Firestore para sincronizar os mesmos projetos entre PC e Android!
+    </p>
+    <div id="cloudUserBox" class="cloud-box">
+      <span id="cloudUserLabel">Não conectado (modo 100% offline local)</span>
+      <div class="row-gap">
+        <button id="btnGoogleLogin" class="btn-chip primary">Entrar com Google</button>
+        <button id="btnCloudSyncNow" class="btn-chip mint hidden">Sincronizar</button>
+        <button id="btnGoogleLogout" class="btn-chip hidden">Sair</button>
+      </div>
+    </div>
+    <label>ID do Banco Firestore (padrão: <code>(default)</code> ou o ID do seu projeto)</label>
+    <input id="firebaseDbIdInput" class="text-field" placeholder="(default)" />
+    <label>Configuração Web do Firebase (JSON)</label>
+    <textarea id="firebaseConfigInput" class="text-area" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+    <div class="modal-actions">
+      <button id="btnSaveFirebaseConfig" class="btn-chip lilac">Salvar configuração</button>
+      <button class="btn-chip" data-close>Fechar</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

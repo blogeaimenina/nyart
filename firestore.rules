@@ -1,0 +1,118 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.width is int && data.width >= 128 && data.width <= 4096 &&
+        data.height is int && data.height >= 128 && data.height <= 4096 &&
+        data.backgroundType is string && data.backgroundType in ['WHITE', 'TRANSPARENT', 'COLOR'] &&
+        data.backgroundColor is int &&
+        data.layerCount is int && data.layerCount >= 1 && data.layerCount <= 32 &&
+        data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 220000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLayer(data, userId, projectId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        data.projectId is string && data.projectId == projectId && data.projectId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 31 &&
+        data.visible is bool &&
+        data.locked is bool &&
+        data.opacity is number && data.opacity >= 0.0 && data.opacity <= 1.0 &&
+        data.imageBase64 is string && data.imageBase64.size() <= 850000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isOwner(userId) && isValidId(projectId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(projectId) &&
+        incoming().keys().hasAll([
+          'userId', 'name', 'width', 'height', 'backgroundType',
+          'backgroundColor', 'layerCount', 'thumbnailBase64', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'name', 'width', 'height', 'backgroundType',
+          'backgroundColor', 'layerCount', 'thumbnailBase64', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidProject(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'width', 'height', 'backgroundType',
+          'backgroundColor', 'layerCount', 'thumbnailBase64', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(projectId);
+
+      match /layers/{layerId} {
+        allow get: if isOwner(userId) && isValidId(projectId) && isValidId(layerId);
+        allow list: if isOwner(userId) && isValidId(projectId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidId(layerId) &&
+          incoming().keys().hasAll([
+            'userId', 'projectId', 'name', 'orderIndex', 'visible',
+            'locked', 'opacity', 'imageBase64', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'projectId', 'name', 'orderIndex', 'visible',
+            'locked', 'opacity', 'imageBase64', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidLayer(incoming(), userId, projectId) &&
+          exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+
+        allow update: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidId(layerId) &&
+          isValidLayer(incoming(), userId, projectId) &&
+          incoming().userId == existing().userId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'orderIndex', 'visible', 'locked', 'opacity', 'imageBase64', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(layerId);
+      }
+    }
+  }
+}

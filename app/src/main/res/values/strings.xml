@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">Nyart</string>
+    <string name="home_subtitle">Seu ateliê fofo de pintura e desenho</string>
+    <string name="action_new_project">Novo projeto</string>
+    <string name="action_continue">Continuar</string>
+    <string name="action_open_saved">Meus projetos</string>
+    <string name="action_import_image">Importar imagem</string>
+    <string name="action_import_gallery">Galeria</string>
+    <string name="action_import_camera">Câmera</string>
+    <string name="action_settings">Configurações</string>
+    <string name="action_save">Salvar</string>
+    <string name="action_export_png">Exportar PNG</string>
+    <string name="action_export_jpg">Exportar JPG</string>
+    <string name="action_share">Compartilhar</string>
+    <string name="action_undo">Desfazer</string>
+    <string name="action_redo">Refazer</string>
+    <string name="action_layers">Camadas</string>
+    <string name="action_colors">Cores</string>
+    <string name="action_lock_zoom">Travar zoom</string>
+    <string name="action_unlock_zoom">Destravar zoom</string>
+    <string name="action_fit_screen">Ajustar à tela</string>
+    <string name="action_remove_bg">Tirar fundo</string>
+    <string name="action_extract_lineart">Extrair linha</string>
+    <string name="action_clear_layer">Limpar camada</string>
+    <string name="cloud_sign_in">Entrar com Google</string>
+    <string name="cloud_sign_out">Sair</string>
+    <string name="cloud_sync_now">Sincronizar agora</string>
+    <string name="palm_honest_notice">Aviso honesto: a rejeição de palma por software (área de toque e trava de múltiplos toques) ajuda muito com canetas capacitivas genéricas, mas rejeição perfeita de palma exige uma caneta ativa nativa (como Redmi Smart Pen).</string>
+</resources>

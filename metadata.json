@@ -1,0 +1,6 @@
+{
+  "name": "Nyart",
+  "description": "Editor de pintura e desenho fofo e completo em português com camadas reais, rejeição de palma, sincronização na nuvem e versão web.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

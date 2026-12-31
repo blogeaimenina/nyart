@@ -7,34 +7,103 @@ import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
+/**
+ * Ferramentas principais do estúdio Nyart v2.0.0 (inspiradas no fluxo do ibisPaint).
+ */
 enum class ToolType(val label: String) {
-    PEN("Caneta"),
-    PENCIL("Lápis"),
-    SOFT_BRUSH("Pincel"),
-    MARKER("Marcador"),
-    AIRBRUSH("Aerógrafo"),
+    BRUSH("Pincel"),
     ERASER("Borracha"),
+    SMUDGE("Borrar"),
+    BLUR("Desfoque"),
     BUCKET("Balde"),
     EYEDROPPER("Conta-gotas"),
-    SHAPE("Formas"),
+    MAGIC_WAND("Varinha"),
+    LASSO("Laço"),
+    TRANSFORM("Transformar"),
     TEXT("Texto"),
-    STICKER("Adesivos")
+    SHAPE("Formas"),
+    STICKER("Adesivos"),
+    FRAME("Moldura")
+}
+
+/**
+ * Estilos de pincel com miniatura do traço desenhada de verdade na lista.
+ */
+enum class BrushStyle(val label: String, val category: String) {
+    DIP_PEN("Caneta de pena", "Canetas"),
+    DIGITAL_PEN("Caneta digital", "Canetas"),
+    PENCIL("Lápis", "Desenho"),
+    SOFT_BRUSH("Pincel macio", "Pintura"),
+    OIL_BRUSH("Pincel de óleo", "Pintura"),
+    CHARCOAL("Carvão", "Textura"),
+    CHALK("Giz", "Textura"),
+    MARKER("Marcador", "Pintura"),
+    AIRBRUSH("Aerógrafo", "Spray"),
+    STAMP_HEART("Carimbo Coração", "Carimbos"),
+    STAMP_STAR("Carimbo Estrela", "Carimbos"),
+    STAMP_FLOWER("Carimbo Flor", "Carimbos")
+}
+
+enum class EraserStyle(val label: String) {
+    HARD("Borracha dura"),
+    SOFT("Borracha suave")
 }
 
 enum class ShapeType(val label: String) {
     LINE("Linha"),
     RECTANGLE("Retângulo"),
-    CIRCLE("Círculo"),
+    ELLIPSE("Elipse"),
     TRIANGLE("Triângulo"),
     STAR("Estrela"),
-    HEART("Coração")
+    HEART("Coração"),
+    ARROW("Seta")
+}
+
+enum class FrameStyle(val label: String) {
+    SIMPLE_BORDER("Borda simples"),
+    ROUNDED_CUTE("Moldura fofa"),
+    COMIC_2H("2 quadros"),
+    COMIC_2X2("4 quadros"),
+    COMIC_3V("3 faixas")
 }
 
 enum class TextFontStyle(val label: String) {
     DEFAULT("Padrão"),
     SERIF("Serifada"),
     MONOSPACE("Monoespaçada"),
-    CURSIVE("Cursiva")
+    CURSIVE("Cursiva"),
+    SANS_THIN("Fina")
+}
+
+enum class LayerBlendMode(val label: String) {
+    NORMAL("Normal"),
+    MULTIPLY("Multiplicar"),
+    SCREEN("Clarear (Tela)"),
+    OVERLAY("Sobrepor"),
+    DARKEN("Escurecer"),
+    LIGHTEN("Iluminar")
+}
+
+enum class SymmetryMode(val label: String) {
+    NONE("Sem régua"),
+    HORIZONTAL("Espelho H"),
+    VERTICAL("Espelho V"),
+    QUAD("Espelho 4×"),
+    RADIAL_6("Radial 6×"),
+    RADIAL_8("Radial 8×"),
+    STRAIGHT("Régua reta")
+}
+
+enum class BucketReferenceMode(val label: String) {
+    LINE_LAYER("Camada Linha como limite"),
+    ALL_LAYERS("Todas as camadas"),
+    ACTIVE_LAYER("Só camada atual")
+}
+
+enum class InputMode(val label: String, val description: String) {
+    ALL("Caneta e dedo", "Aceita tanto dedo quanto caneta (com rejeição de palma)"),
+    STYLUS_ONLY("Só caneta", "Aceita apenas caneta (TOOL_TYPE_STYLUS/ERASER) para desenhar"),
+    FINGER_ONLY("Só dedo", "Aceita apenas toque de dedo (ignora caneta)")
 }
 
 enum class CanvasPreset(val label: String, val width: Int, val height: Int, val subtitle: String) {
@@ -64,26 +133,23 @@ data class LayerData(
     val bitmap: Bitmap,
     val visible: Boolean = true,
     val locked: Boolean = false,
+    val alphaLock: Boolean = false,
+    val clipping: Boolean = false,
+    val blendMode: LayerBlendMode = LayerBlendMode.NORMAL,
     val opacity: Float = 1f,
     val revision: Long = 0L
 )
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.AUTO,
-    val stylusOnly: Boolean = false,
+    val inputMode: InputMode = InputMode.ALL,
     val palmRejection: Boolean = true,
     val palmSensitivity: Float = 0.55f,
-    val lockZoomWhilePainting: Boolean = false
-)
-
-data class SavedLayerMeta(
-    val id: String,
-    val name: String,
-    val visible: Boolean,
-    val locked: Boolean,
-    val opacity: Float,
-    val fileName: String
-)
+    val lockZoomWhilePainting: Boolean = false,
+    val defaultStabilizer: Int = 3
+) {
+    val stylusOnly: Boolean get() = inputMode == InputMode.STYLUS_ONLY
+}
 
 data class LocalProjectMeta(
     val id: String,
@@ -105,9 +171,19 @@ data class LocalProjectMeta(
 data class TextStampConfig(
     val text: String = "Nyart!",
     val fontStyle: TextFontStyle = TextFontStyle.DEFAULT,
-    val sizeSp: Float = 64f,
+    val sizeSp: Float = 68f,
     val bold: Boolean = true,
-    val italic: Boolean = false
+    val italic: Boolean = false,
+    val outlineEnabled: Boolean = false,
+    val outlineWidth: Float = 6f,
+    val outlineColor: Int = 0xFFFFFFFF.toInt()
+)
+
+data class TransformDraft(
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
+    val scale: Float = 1f,
+    val rotationDeg: Float = 0f
 )
 
 enum class SyncStatus {
@@ -152,18 +228,19 @@ data class CloudLayerDoc(
 
 object NyartPalettes {
     val cuteSwatches: List<Int> = listOf(
-        0xFF2B1E2C.toInt(), 0xFFFFFFFF.toInt(), 0xFFE04C8A.toInt(), 0xFFFF80B5.toInt(),
+        0xFF1F1626.toInt(), 0xFFFFFFFF.toInt(), 0xFFE04C8A.toInt(), 0xFFFF80B5.toInt(),
         0xFFFFC1DC.toInt(), 0xFF7D5CE6.toInt(), 0xFFB59CFF.toInt(), 0xFFE5D9FF.toInt(),
         0xFF20A98E.toInt(), 0xFF63DFC5.toInt(), 0xFFC5F7EC.toInt(), 0xFFFFB74D.toInt(),
         0xFFFFE082.toInt(), 0xFFFF6E6E.toInt(), 0xFF5C9CE6.toInt(), 0xFF81D4FA.toInt(),
-        0xFF8D6E63.toInt(), 0xFFFFCCBC.toInt(), 0xFF90A4AE.toInt(), 0xFF455A64.toInt()
+        0xFF8D6E63.toInt(), 0xFFFFCCBC.toInt(), 0xFF90A4AE.toInt(), 0xFF455A64.toInt(),
+        0xFFFFD180.toInt(), 0xFFF48FB1.toInt(), 0xFFCE93D8.toInt(), 0xFF80CBC4.toInt()
     )
 
     val stickers: List<String> = listOf(
         "✨", "🌸", "💖", "🎀", "⭐", "🦋", "🍓", "🌙",
         "🎨", "☁️", "🐱", "🐰", "🐻", "🦄", "🌈", "🍀",
         "🎵", "💌", "👑", "💎", "🔥", "⚡", "🫧", "🧸",
-        "🍰", "🍩", "🧋", "🐾", "🌷", "🌻", "🍓", "🍒",
-        "💫", "🫶", "🎨", "🧁"
+        "🍰", "🍩", "🧋", "🐾", "🌷", "🌻", "🍒", "💫",
+        "🫶", "🧁", "🍭", "🎈"
     )
 }

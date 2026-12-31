@@ -73,7 +73,6 @@ fun NyartRootApp() {
     val cloudState by viewModel.cloud.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
 
-    // Observa sessão do Firebase Auth reativamente (listeners do Firestore só rodam quando autenticado)
     val currentUser by remember(context) {
         GoogleAuthHelper.authStateFlow(context)
     }.collectAsStateWithLifecycle(initialValue = GoogleAuthHelper.currentUserOrNull(context))
@@ -107,7 +106,7 @@ fun NyartRootApp() {
         }
     }
 
-    // Launchers de Photo Picker (zero permissão) e Câmera (TakePicture com FileProvider)
+    // Launchers de Photo Picker (zero permissão) e Câmera -> entram no fluxo "Extrair desenho de linha?"
     var importTargetIsHome by remember { mutableStateOf(true) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -115,8 +114,11 @@ fun NyartRootApp() {
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            if (importTargetIsHome) viewModel.createProjectFromImageUri(uri)
-            else viewModel.importImageToEditor(uri)
+            viewModel.preparePhotoImport(
+                uri = uri,
+                createNewProject = importTargetIsHome,
+                sourceLabel = "Foto"
+            )
         }
     }
 
@@ -125,47 +127,26 @@ fun NyartRootApp() {
     ) { success ->
         val uri = pendingCameraUri
         if (success && uri != null) {
-            if (importTargetIsHome) viewModel.createProjectFromImageUri(uri)
-            else viewModel.importImageToEditor(uri)
+            viewModel.preparePhotoImport(
+                uri = uri,
+                createNewProject = importTargetIsHome,
+                sourceLabel = "Câmera"
+            )
+        }
+    }
+
+    // Photo Picker dedicado para a Janela de Referência Flutuante (não entra na arte!)
+    val referenceImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.loadReferenceImage(uri)
         }
     }
 
     fun launchGallery(fromHome: Boolean) {
         importTargetIsHome = fromHome
         galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    }
-
-    val createPngLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("image/png")
-    ) { uri ->
-        if (uri != null) {
-            viewModel.exportImageToUri(uri, asJpg = false)
-        }
-    }
-
-    val createJpgLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("image/jpeg")
-    ) { uri ->
-        if (uri != null) {
-            viewModel.exportImageToUri(uri, asJpg = true)
-        }
-    }
-
-    fun launchSaveAsDocument(fileName: String, asJpg: Boolean) {
-        val safeBase = fileName.trim().ifEmpty { "Nyart" }
-            .replace(Regex("[^a-zA-Z0-9À-ÿ _-]"), "_")
-            .take(80)
-        if (asJpg) {
-            val full = if (safeBase.endsWith(".jpg", ignoreCase = true) || safeBase.endsWith(".jpeg", ignoreCase = true)) {
-                safeBase
-            } else {
-                "$safeBase.jpg"
-            }
-            createJpgLauncher.launch(full)
-        } else {
-            val full = if (safeBase.endsWith(".png", ignoreCase = true)) safeBase else "$safeBase.png"
-            createPngLauncher.launch(full)
-        }
     }
 
     fun launchCamera(fromHome: Boolean) {
@@ -176,6 +157,37 @@ fun NyartRootApp() {
             cameraLauncher.launch(uri)
         } catch (_: Exception) {
             viewModel.showMessage("Não foi possível abrir a câmera neste aparelho.")
+        }
+    }
+
+    fun launchReferencePicker() {
+        referenceImageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    val createPngLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        if (uri != null) viewModel.exportImageToUri(uri, asJpg = false)
+    }
+
+    val createJpgLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { uri ->
+        if (uri != null) viewModel.exportImageToUri(uri, asJpg = true)
+    }
+
+    fun launchSaveAsDocument(fileName: String, asJpg: Boolean) {
+        val safeBase = fileName.trim().ifEmpty { "Nyart" }
+            .replace(Regex("[^a-zA-Z0-9À-ÿ _-]"), "_")
+            .take(80)
+        if (asJpg) {
+            val full = if (safeBase.endsWith(".jpg", ignoreCase = true) || safeBase.endsWith(".jpeg", ignoreCase = true)) {
+                safeBase
+            } else "$safeBase.jpg"
+            createJpgLauncher.launch(full)
+        } else {
+            val full = if (safeBase.endsWith(".png", ignoreCase = true)) safeBase else "$safeBase.png"
+            createPngLauncher.launch(full)
         }
     }
 
@@ -193,9 +205,7 @@ fun NyartRootApp() {
                 isSigningIn = false
                 viewModel.showMessage(err)
             },
-            onAuthCancelled = {
-                isSigningIn = false
-            }
+            onAuthCancelled = { isSigningIn = false }
         )
     }
 
@@ -225,12 +235,13 @@ fun NyartRootApp() {
                     themeMode = settings.themeMode,
                     isDarkTheme = isDarkTheme,
                     isSigningIn = isSigningIn,
-                    onCreateProject = { name, preset, bgType, bgColor ->
-                        viewModel.createNewProject(name, preset, bgType, bgColor)
+                    onCreateProject = { name, w, h, bgType, bgColor ->
+                        viewModel.createNewProject(name, w, h, bgType, bgColor)
                     },
                     onContinueLast = { viewModel.continueLastProject() },
                     onOpenProject = { id -> viewModel.openProject(id) },
                     onRenameProject = { id, name -> viewModel.renameProject(id, name) },
+                    onDuplicateProject = { id -> viewModel.duplicateProject(id, openCopy = false) },
                     onDeleteProject = { id -> viewModel.deleteProject(id) },
                     onImportFromGallery = { launchGallery(fromHome = true) },
                     onImportFromCamera = { launchCamera(fromHome = true) },
@@ -254,6 +265,7 @@ fun NyartRootApp() {
                     onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
                     onPickGalleryImage = { launchGallery(fromHome = false) },
                     onCaptureCameraImage = { launchCamera(fromHome = false) },
+                    onPickReferenceImage = { launchReferencePicker() },
                     onSaveAsDocument = { fileName, asJpg -> launchSaveAsDocument(fileName, asJpg) },
                     onShareImage = {
                         viewModel.prepareShareIntent { shareIntent ->

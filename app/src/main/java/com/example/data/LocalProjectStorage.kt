@@ -14,6 +14,8 @@ import androidx.core.content.FileProvider
 import com.example.engine.DrawingEngine
 import com.example.model.AppSettings
 import com.example.model.BackgroundType
+import com.example.model.InputMode
+import com.example.model.LayerBlendMode
 import com.example.model.LayerData
 import com.example.model.LocalProjectMeta
 import com.example.model.ThemeMode
@@ -39,22 +41,31 @@ class LocalProjectStorage(private val context: Context) {
     fun loadSettings(): AppSettings {
         val modeName = prefs.getString("theme_mode", ThemeMode.AUTO.name) ?: ThemeMode.AUTO.name
         val themeMode = ThemeMode.entries.firstOrNull { it.name == modeName } ?: ThemeMode.AUTO
+        val savedInputName = prefs.getString("input_mode", null)
+        val inputMode = if (savedInputName != null) {
+            InputMode.entries.firstOrNull { it.name == savedInputName } ?: InputMode.ALL
+        } else {
+            if (prefs.getBoolean("stylus_only", false)) InputMode.STYLUS_ONLY else InputMode.ALL
+        }
         return AppSettings(
             themeMode = themeMode,
-            stylusOnly = prefs.getBoolean("stylus_only", false),
+            inputMode = inputMode,
             palmRejection = prefs.getBoolean("palm_rejection", true),
             palmSensitivity = prefs.getFloat("palm_sensitivity", 0.55f),
-            lockZoomWhilePainting = prefs.getBoolean("lock_zoom_while_painting", false)
+            lockZoomWhilePainting = prefs.getBoolean("lock_zoom_while_painting", false),
+            defaultStabilizer = prefs.getInt("default_stabilizer", 3).coerceIn(0, 10)
         )
     }
 
     fun saveSettings(settings: AppSettings) {
         prefs.edit()
             .putString("theme_mode", settings.themeMode.name)
+            .putString("input_mode", settings.inputMode.name)
             .putBoolean("stylus_only", settings.stylusOnly)
             .putBoolean("palm_rejection", settings.palmRejection)
             .putFloat("palm_sensitivity", settings.palmSensitivity)
             .putBoolean("lock_zoom_while_painting", settings.lockZoomWhilePainting)
+            .putInt("default_stabilizer", settings.defaultStabilizer.coerceIn(0, 10))
             .apply()
     }
 
@@ -111,6 +122,9 @@ class LocalProjectStorage(private val context: Context) {
                     put("name", layer.name)
                     put("visible", layer.visible)
                     put("locked", layer.locked)
+                    put("alphaLock", layer.alphaLock)
+                    put("clipping", layer.clipping)
+                    put("blendMode", layer.blendMode.name)
                     put("opacity", layer.opacity.toDouble())
                     put("orderIndex", index)
                     put("fileName", fileName)
@@ -256,6 +270,8 @@ class LocalProjectStorage(private val context: Context) {
                     }
                     else -> decoded
                 }
+                val blendName = obj.optString("blendMode", LayerBlendMode.NORMAL.name)
+                val blendMode = LayerBlendMode.entries.firstOrNull { it.name == blendName } ?: LayerBlendMode.NORMAL
                 layers.add(
                     LayerData(
                         id = layerId,
@@ -263,6 +279,9 @@ class LocalProjectStorage(private val context: Context) {
                         bitmap = bitmap,
                         visible = obj.optBoolean("visible", true),
                         locked = obj.optBoolean("locked", false),
+                        alphaLock = obj.optBoolean("alphaLock", false),
+                        clipping = obj.optBoolean("clipping", false),
+                        blendMode = blendMode,
                         opacity = obj.optDouble("opacity", 1.0).toFloat().coerceIn(0f, 1f)
                     )
                 )
@@ -327,16 +346,30 @@ class LocalProjectStorage(private val context: Context) {
                 BitmapFactory.decodeStream(it, null, boundsOpts)
             }
             var sampleSize = 1
-            while (boundsOpts.outWidth / sampleSize > maxDimension || boundsOpts.outHeight / sampleSize > maxDimension) {
+            while (boundsOpts.outWidth / sampleSize > maxDimension * 2 || boundsOpts.outHeight / sampleSize > maxDimension * 2) {
                 sampleSize *= 2
             }
             val decodeOpts = BitmapFactory.Options().apply {
                 inSampleSize = sampleSize
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, decodeOpts)?.copy(Bitmap.Config.ARGB_8888, true)
+            val decoded = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, decodeOpts)
+            } ?: return null
+
+            // Garante que o lado maior nunca passe de ~2048px (evita travar em fotos grandes!)
+            val maxSide = maxOf(decoded.width, decoded.height)
+            val result = if (maxSide > maxDimension) {
+                val scale = maxDimension.toFloat() / maxSide.toFloat()
+                val nw = (decoded.width * scale).toInt().coerceAtLeast(1)
+                val nh = (decoded.height * scale).toInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(decoded, nw, nh, true)
+                if (scaled !== decoded) decoded.recycle()
+                scaled.copy(Bitmap.Config.ARGB_8888, true).also { if (it !== scaled) scaled.recycle() }
+            } else {
+                decoded.copy(Bitmap.Config.ARGB_8888, true).also { if (it !== decoded) decoded.recycle() }
             }
+            result
         } catch (_: Exception) {
             null
         }

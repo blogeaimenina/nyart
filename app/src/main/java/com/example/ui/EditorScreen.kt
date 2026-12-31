@@ -12,66 +12,66 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FitScreen
-import androidx.compose.material.icons.filled.Gesture
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.SaveAs
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.SaveAs
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,23 +82,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.model.AppSettings
-import com.example.model.BackgroundType
+import com.example.model.SymmetryMode
 import com.example.model.ToolType
 import com.example.viewmodel.EditorUiState
 import com.example.viewmodel.NyartViewModel
 import kotlin.math.roundToInt
 
-private enum class ActiveSidePanel {
+private enum class DockTab(val label: String) {
+    LAYERS("Camadas"),
+    BRUSHES("Pincéis"),
+    COLOR("Cor"),
+    OPTIONS("Opções")
+}
+
+private enum class ActiveSheet {
     NONE,
-    COLOR,
     LAYERS,
-    TOOL_OPTIONS,
+    BRUSHES,
+    COLOR,
+    OPTIONS,
     ALL_TOOLS
 }
 
@@ -113,1228 +121,954 @@ fun EditorScreen(
     onOpenSettings: () -> Unit,
     onPickGalleryImage: () -> Unit,
     onCaptureCameraImage: () -> Unit,
+    onPickReferenceImage: () -> Unit,
     onSaveAsDocument: (fileName: String, asJpg: Boolean) -> Unit,
     onShareImage: () -> Unit
 ) {
-    BackHandler(onBack = onBackHome)
-
-    // Tablet/paisagem: painel lateral direito inicia ABERTO em Camadas para fácil acesso imediato!
-    var tabletDockOpen by remember { mutableStateOf(true) }
-    var tabletDockPanel by remember { mutableStateOf(ActiveSidePanel.LAYERS) }
-
-    // Retrato/telas estreitas: BottomSheet abre sob demanda ao tocar em Camadas, Ferramentas, Cor ou Opções
-    var portraitSheetPanel by remember { mutableStateOf(ActiveSidePanel.NONE) }
-
-    var showExportMenu by remember { mutableStateOf(false) }
+    var activeDockTab by remember { mutableStateOf(DockTab.LAYERS) }
+    var activeSheet by remember { mutableStateOf(ActiveSheet.NONE) }
+    var showMainMenu by remember { mutableStateOf(false) }
     var showSaveAsDialog by remember { mutableStateOf(false) }
-    var showJpgTransparencyWarning by remember { mutableStateOf(false) }
-    var showClearConfirm by remember { mutableStateOf(false) }
-    var showRemoveBgDialog by remember { mutableStateOf(false) }
-    var showExtractLineartDialog by remember { mutableStateOf(false) }
-    var showRenameDialog by remember { mutableStateOf(false) }
-    var renameText by remember(editorState.projectName) { mutableStateOf(editorState.projectName) }
+    var showFiltersDialog by remember { mutableStateOf(false) }
+    var filtersStartRemoveBg by remember { mutableStateOf(false) }
+    var showExtractActiveLayerDialog by remember { mutableStateOf(false) }
+    var showSymmetryDialog by remember { mutableStateOf(false) }
+    var showCanvasDialog by remember { mutableStateOf(false) }
+    var showDeleteProjectConfirm by remember { mutableStateOf(false) }
+
+    BackHandler { onBackHome() }
 
     val activeLayer = editorState.layers.firstOrNull { it.id == editorState.activeLayerId }
-    val hasContextualOptions = editorState.selectedTool == ToolType.SHAPE ||
-        editorState.selectedTool == ToolType.TEXT ||
-        editorState.selectedTool == ToolType.STICKER
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWideTablet = maxWidth >= 720.dp
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        val isWideTablet = maxWidth >= 700.dp
 
-        fun openPanel(panel: ActiveSidePanel, toggleIfSame: Boolean = false) {
-            if (isWideTablet) {
-                if (toggleIfSame && tabletDockOpen && tabletDockPanel == panel) {
-                    tabletDockOpen = false
-                } else {
-                    tabletDockPanel = panel
-                    tabletDockOpen = true
-                }
-            } else {
-                portraitSheetPanel = if (toggleIfSame && portraitSheetPanel == panel) {
-                    ActiveSidePanel.NONE
-                } else {
-                    panel
+        fun openPanel(tab: DockTab) {
+            activeDockTab = tab
+            if (!isWideTablet) {
+                activeSheet = when (tab) {
+                    DockTab.LAYERS -> ActiveSheet.LAYERS
+                    DockTab.BRUSHES -> ActiveSheet.BRUSHES
+                    DockTab.COLOR -> ActiveSheet.COLOR
+                    DockTab.OPTIONS -> ActiveSheet.OPTIONS
                 }
             }
         }
 
-        fun isPanelActive(panel: ActiveSidePanel): Boolean =
-            if (isWideTablet) tabletDockOpen && tabletDockPanel == panel
-            else portraitSheetPanel == panel
+        Column(modifier = Modifier.fillMaxSize()) {
+            // ==================== BARRA SUPERIOR PRINCIPAL ====================
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp,
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Voltar à galeria
+                    IconButton(onClick = onBackHome, modifier = Modifier.testTag("editor_back_button")) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar para Minha Galeria")
+                    }
 
-        Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
-            containerColor = MaterialTheme.colorScheme.surface,
-            topBar = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // ===== BARRA SUPERIOR PRINCIPAL (espaçamento confortável) =====
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        tonalElevation = 2.dp
+                    // Nome do projeto + tamanho
+                    Column(modifier = Modifier.width(if (isWideTablet) 148.dp else 96.dp)) {
+                        Text(
+                            text = editorState.projectName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${editorState.canvasWidth}×${editorState.canvasHeight}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // DESFAZER e REFAZER BEM VISÍVEIS na barra principal!
+                    FilledTonalIconButton(
+                        onClick = { viewModel.undo() },
+                        enabled = editorState.canUndo,
+                        modifier = Modifier.size(48.dp).testTag("editor_undo_button")
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            IconButton(
-                                onClick = onBackHome,
-                                modifier = Modifier.testTag("editor_back_btn")
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar para início")
-                            }
+                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Desfazer")
+                    }
+                    FilledTonalIconButton(
+                        onClick = { viewModel.redo() },
+                        enabled = editorState.canRedo,
+                        modifier = Modifier.size(48.dp).testTag("editor_redo_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Refazer")
+                    }
 
-                            // Nome do projeto (tocável para renomear)
+                    // Faixa rolável com ações principais (Zoom, Ferramentas, Régua, Filtros, Referência, Camadas, Salvar)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        // Zoom + Trava
+                        Surface(
+                            onClick = { viewModel.resetZoomFit() },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = "${(editorState.zoomScale * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                            )
+                        }
+                        IconButton(onClick = { viewModel.toggleZoomLock() }, modifier = Modifier.testTag("editor_zoom_lock")) {
+                            Icon(
+                                if (editorState.isZoomLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                contentDescription = if (editorState.isZoomLocked) "Destravar zoom" else "Travar zoom",
+                                tint = if (editorState.isZoomLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        // Botão Ferramentas
+                        TopChipButton(
+                            icon = Icons.Rounded.Apps,
+                            label = "Ferramentas",
+                            highlighted = false,
+                            onClick = { activeSheet = ActiveSheet.ALL_TOOLS },
+                            testTag = "editor_tools_button"
+                        )
+
+                        // Botão Réguas & Simetria
+                        TopChipButton(
+                            icon = Icons.Rounded.Straighten,
+                            label = if (editorState.symmetryMode == SymmetryMode.NONE) "Réguas" else editorState.symmetryMode.label,
+                            highlighted = editorState.symmetryMode != SymmetryMode.NONE,
+                            onClick = { showSymmetryDialog = true },
+                            testTag = "editor_symmetry_button"
+                        )
+
+                        // Botão Filtros
+                        TopChipButton(
+                            icon = Icons.Rounded.Tune,
+                            label = "Filtros",
+                            highlighted = false,
+                            onClick = {
+                                filtersStartRemoveBg = false
+                                showFiltersDialog = true
+                            },
+                            testTag = "editor_filters_button"
+                        )
+
+                        // Botão Referência flutuante
+                        TopChipButton(
+                            icon = Icons.Rounded.PictureInPictureAlt,
+                            label = "Referência",
+                            highlighted = editorState.referenceWindow.visible,
+                            onClick = { viewModel.toggleReferenceWindowVisible() },
+                            testTag = "editor_reference_button"
+                        )
+
+                        // Botão Camadas grande (em retrato abre o sheet; em tablet foca aba Camadas)
+                        TopChipButton(
+                            icon = Icons.Rounded.Layers,
+                            label = "Camadas (${editorState.layers.size})",
+                            highlighted = isWideTablet && activeDockTab == DockTab.LAYERS,
+                            onClick = { openPanel(DockTab.LAYERS) },
+                            testTag = "editor_layers_button"
+                        )
+
+                        // Salvar como rápido
+                        TopChipButton(
+                            icon = Icons.Rounded.SaveAs,
+                            label = "Salvar como",
+                            highlighted = false,
+                            onClick = { showSaveAsDialog = true },
+                            testTag = "editor_save_as_button"
+                        )
+                    }
+
+                    // MENU ORGANIZADO (Guardar imagem, Salvar, Salvar como, Adicionar foto, Duplicar, Excluir, etc.)
+                    Box {
+                        Surface(
+                            onClick = { showMainMenu = true },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("editor_main_menu_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Rounded.Menu, contentDescription = "Menu do projeto", tint = MaterialTheme.colorScheme.primary)
+                                Text("Menu", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = showMainMenu,
+                            onDismissRequest = { showMainMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Guardar imagem (PNG transparente)", fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = { showMainMenu = false; viewModel.exportImage(asJpg = false) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Guardar imagem (JPG)") },
+                                leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) },
+                                onClick = { showMainMenu = false; viewModel.exportImage(asJpg = true) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Salvar projeto", fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = { Icon(Icons.Rounded.Save, contentDescription = null) },
+                                onClick = { showMainMenu = false; viewModel.saveCurrentProject(syncIfSignedIn = true, silent = false) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Salvar como...") },
+                                leadingIcon = { Icon(Icons.Rounded.SaveAs, contentDescription = null) },
+                                onClick = { showMainMenu = false; showSaveAsDialog = true }
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Adicionar foto (Galeria)") },
+                                leadingIcon = { Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = { showMainMenu = false; onPickGalleryImage() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Adicionar foto (Câmera)") },
+                                leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },
+                                onClick = { showMainMenu = false; onCaptureCameraImage() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Janela de Referência") },
+                                leadingIcon = { Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null) },
+                                onClick = { showMainMenu = false; viewModel.toggleReferenceWindowVisible() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Tela (Tamanho / Girar / Espelhar)") },
+                                leadingIcon = { Icon(Icons.Rounded.Crop, contentDescription = null) },
+                                onClick = { showMainMenu = false; showCanvasDialog = true }
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Duplicar projeto") },
+                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                                onClick = { showMainMenu = false; viewModel.duplicateCurrentProject() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Compartilhar arte") },
+                                leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
+                                onClick = { showMainMenu = false; onShareImage() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Configurações") },
+                                leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                                onClick = { showMainMenu = false; onOpenSettings() }
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Excluir projeto", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                onClick = { showMainMenu = false; showDeleteProjectConfirm = true }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ==================== FAIXA RÁPIDA DE ESTÚDIO (FOTO, EXTRAIR LINHA, REMOVER FUNDO, TELA, SELEÇÃO/TRANSFORM) ====================
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                tonalElevation = 1.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickPill(Icons.Rounded.AddPhotoAlternate, "Adicionar foto", "quick_add_photo") { onPickGalleryImage() }
+                    QuickPill(Icons.Rounded.PhotoCamera, "Câmera", "quick_camera") { onCaptureCameraImage() }
+                    QuickPill(Icons.Rounded.Draw, "Extrair linha", "quick_extract_lineart", highlight = true) {
+                        showExtractActiveLayerDialog = true
+                    }
+                    QuickPill(Icons.Rounded.AutoFixHigh, "Remover fundo", "quick_remove_bg") {
+                        filtersStartRemoveBg = true
+                        showFiltersDialog = true
+                    }
+                    QuickPill(Icons.Rounded.Crop, "Tela", "quick_canvas_btn") { showCanvasDialog = true }
+
+                    if (editorState.hasSelection) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("Seleção:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                                TextButton(onClick = { viewModel.fillSelection() }) { Text("Preencher", style = MaterialTheme.typography.labelSmall) }
+                                TextButton(onClick = { viewModel.invertSelection() }) { Text("Inverter", style = MaterialTheme.typography.labelSmall) }
+                                TextButton(onClick = { viewModel.clearSelection() }) { Text("Limpar", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+                    }
+
+                    if (editorState.transformDraft != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("Transformando:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                                Button(onClick = { viewModel.applyTransformDraft() }, shape = RoundedCornerShape(10.dp)) {
+                                    Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Aplicar ✓", style = MaterialTheme.typography.labelSmall)
+                                }
+                                OutlinedButton(onClick = { viewModel.cancelTransformDraft() }, shape = RoundedCornerShape(10.dp)) {
+                                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Cancelar", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ==================== ÁREA CENTRAL: TRILHO ESQUERDO + CANVAS + DOCK DIREITO ====================
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                // TRILHO ESQUERDO SEMPRE VISÍVEL (13 ferramentas com ícone + nome em português)
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier
+                        .width(if (isWideTablet) 84.dp else 68.dp)
+                        .fillMaxHeight()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 8.dp, horizontal = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        ToolType.entries.forEach { tool ->
+                            val selected = editorState.selectedTool == tool
                             Surface(
                                 onClick = {
-                                    renameText = editorState.projectName
-                                    showRenameDialog = true
+                                    viewModel.selectTool(tool)
+                                    if (tool in listOf(ToolType.SHAPE, ToolType.TEXT, ToolType.STICKER, ToolType.BUCKET, ToolType.FRAME, ToolType.TRANSFORM, ToolType.MAGIC_WAND, ToolType.LASSO)) {
+                                        if (isWideTablet) activeDockTab = DockTab.OPTIONS
+                                    }
                                 },
                                 shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                                    .testTag("rail_tool_${tool.name.lowercase()}")
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                Column(
+                                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
+                                    Icon(
+                                        imageVector = toolIconFor(tool),
+                                        contentDescription = tool.label,
+                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                    Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = editorState.projectName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
+                                        text = tool.label,
+                                        fontSize = 10.sp,
+                                        lineHeight = 11.sp,
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Icon(Icons.Default.Edit, contentDescription = "Renomear projeto", modifier = Modifier.size(16.dp))
                                 }
-                            }
-
-                            // Undo / Redo com respiro
-                            IconButton(
-                                onClick = { viewModel.undo() },
-                                enabled = editorState.canUndo,
-                                modifier = Modifier.testTag("editor_undo_btn")
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Desfazer")
-                            }
-                            IconButton(
-                                onClick = { viewModel.redo() },
-                                enabled = editorState.canRedo,
-                                modifier = Modifier.testTag("editor_redo_btn")
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Refazer")
-                            }
-
-                            // Botão claro "Ferramentas" (ícone + nome)
-                            TopBarActionPill(
-                                icon = Icons.Default.Brush,
-                                label = "Ferramentas",
-                                selected = isPanelActive(ActiveSidePanel.ALL_TOOLS),
-                                onClick = { openPanel(ActiveSidePanel.ALL_TOOLS, toggleIfSame = true) },
-                                tag = "editor_all_tools_btn"
-                            )
-
-                            // Botão claro "Camadas (N)" (ícone + nome)
-                            TopBarActionPill(
-                                icon = Icons.Default.Layers,
-                                label = "Camadas (${editorState.layers.size})",
-                                selected = isPanelActive(ActiveSidePanel.LAYERS),
-                                onClick = { openPanel(ActiveSidePanel.LAYERS, toggleIfSame = true) },
-                                tag = "editor_layers_btn"
-                            )
-
-                            // Controles de Zoom (-, %, +, Ajustar, Travar zoom)
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    IconButton(
-                                        onClick = { viewModel.zoomOut() },
-                                        modifier = Modifier.testTag("editor_zoom_out_btn")
-                                    ) {
-                                        Icon(Icons.Default.ZoomOut, contentDescription = "Diminuir zoom")
-                                    }
-                                    TextButton(
-                                        onClick = { viewModel.resetZoomFit() },
-                                        modifier = Modifier.testTag("editor_zoom_fit_btn")
-                                    ) {
-                                        Text("${(editorState.zoomScale * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
-                                    }
-                                    IconButton(
-                                        onClick = { viewModel.zoomIn() },
-                                        modifier = Modifier.testTag("editor_zoom_in_btn")
-                                    ) {
-                                        Icon(Icons.Default.ZoomIn, contentDescription = "Aumentar zoom")
-                                    }
-                                    IconButton(
-                                        onClick = { viewModel.resetZoomFit() },
-                                        modifier = Modifier.testTag("editor_fit_btn")
-                                    ) {
-                                        Icon(Icons.Default.FitScreen, contentDescription = "Ajustar à tela")
-                                    }
-                                }
-                            }
-
-                            // Botão Travar Zoom destacado
-                            TopBarActionPill(
-                                icon = if (editorState.isZoomLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                                label = if (editorState.isZoomLocked) "Zoom travado" else "Travar zoom",
-                                selected = editorState.isZoomLocked,
-                                onClick = { viewModel.toggleZoomLock() },
-                                tag = "editor_lock_zoom_btn"
-                            )
-
-                            // Botão bem visível "Salvar como" (nome + formato PNG/JPG/Projeto)
-                            TopBarActionPill(
-                                icon = Icons.Default.SaveAs,
-                                label = "Salvar como",
-                                selected = false,
-                                highlighted = true,
-                                onClick = { showSaveAsDialog = true },
-                                tag = "editor_save_as_btn"
-                            )
-
-                            // Menu rápido Salvar / Galeria / Compartilhar
-                            Box {
-                                TopBarActionPill(
-                                    icon = Icons.Default.Save,
-                                    label = "Salvar",
-                                    selected = showExportMenu,
-                                    onClick = { showExportMenu = true },
-                                    tag = "editor_save_export_btn"
-                                )
-                                DropdownMenu(expanded = showExportMenu, onDismissRequest = { showExportMenu = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text("Salvar projeto agora") },
-                                        leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) },
-                                        onClick = {
-                                            showExportMenu = false
-                                            viewModel.saveCurrentProject(syncIfSignedIn = true, silent = false)
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Salvar como... (nome e formato)") },
-                                        leadingIcon = { Icon(Icons.Default.SaveAs, contentDescription = null) },
-                                        onClick = {
-                                            showExportMenu = false
-                                            showSaveAsDialog = true
-                                        }
-                                    )
-                                    HorizontalDivider()
-                                    DropdownMenuItem(
-                                        text = { Text("Exportar PNG na Galeria (mantém transparência)") },
-                                        leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
-                                        onClick = {
-                                            showExportMenu = false
-                                            viewModel.exportImage(asJpg = false)
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Exportar JPG na Galeria") },
-                                        leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
-                                        onClick = {
-                                            showExportMenu = false
-                                            if (editorState.backgroundType == BackgroundType.TRANSPARENT) {
-                                                showJpgTransparencyWarning = true
-                                            } else {
-                                                viewModel.exportImage(asJpg = true)
-                                            }
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Compartilhar PNG (mantém transparência)") },
-                                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                                        onClick = {
-                                            showExportMenu = false
-                                            onShareImage()
-                                        }
-                                    )
-                                }
-                            }
-
-                            IconButton(
-                                onClick = onOpenSettings,
-                                modifier = Modifier.testTag("editor_settings_btn")
-                            ) {
-                                Icon(Icons.Default.Settings, contentDescription = "Configurações")
                             }
                         }
                     }
+                }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                VerticalDivider()
 
-                    // ===== SEÇÃO "FOTO" SEMPRE VISÍVEL (Adicionar foto, Câmera, Extrair linha, Remover fundo) =====
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        tonalElevation = 1.dp
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // CANVAS CENTRAL + JANELA DE REFERÊNCIA FLUTUANTE
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(if (isDarkTheme) Color(0xFF1A1622) else Color(0xFFEEE8F6))
+                ) {
+                    NyartCanvasHost(
+                        editorState = editorState,
+                        settings = settings,
+                        selectionMask = viewModel.selectionMask,
+                        onRequestUndoSnapshot = { viewModel.pushUndoSnapshot() },
+                        onCheckCanDraw = { viewModel.canDrawOnActiveLayer() },
+                        onStrokeCompleted = { viewModel.notifyCanvasMutated() },
+                        onSmartShapeSnapped = { msg -> viewModel.showMessage(msg) },
+                        onApplyBucket = { x, y -> viewModel.applyBucketFill(x, y) },
+                        onApplyEyedropper = { x, y -> viewModel.applyEyedropper(x, y) },
+                        onApplyShape = { s, e -> viewModel.applyShape(s, e) },
+                        onApplyText = { x, y -> viewModel.applyTextAt(x, y) },
+                        onApplySticker = { x, y -> viewModel.applyStickerAt(x, y) },
+                        onApplyMagicWand = { x, y -> viewModel.applyMagicWand(x, y) },
+                        onLassoCompleted = { pts -> viewModel.applyLassoSelection(pts) },
+                        onUpdateTransformDraft = { tr -> viewModel.updateTransformDraft(tr) },
+                        onZoomPanChanged = { sc, px, py -> viewModel.setZoomAndPan(sc, px, py) }
+                    )
+
+                    // Janela de Referência Flutuante (não entra na arte!)
+                    ReferenceWindowOverlay(
+                        state = editorState.referenceWindow,
+                        onPickReferenceImage = onPickReferenceImage,
+                        onToggleCollapse = { viewModel.toggleReferenceCollapsed() },
+                        onToggleGrayscale = { viewModel.toggleReferenceGrayscale() },
+                        onToggleFlip = { viewModel.toggleReferenceFlip() },
+                        onZoomIn = { viewModel.setReferenceZoom(editorState.referenceWindow.zoom * 1.25f) },
+                        onZoomOut = { viewModel.setReferenceZoom(editorState.referenceWindow.zoom / 1.25f) },
+                        onPickColorAt = { nx, ny -> viewModel.pickColorFromReference(nx, ny) },
+                        onClose = { viewModel.closeReferenceWindow() },
+                        modifier = Modifier.align(Alignment.TopStart)
+                    )
+
+                    if (editorState.isBusy) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.align(Alignment.Center)
                         ) {
                             Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(end = 2.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(
-                                    Icons.Default.PhotoLibrary,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Foto:",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                                Text(editorState.busyLabel, fontWeight = FontWeight.Bold)
                             }
-
-                            PhotoRibbonButton(
-                                icon = Icons.Default.AddPhotoAlternate,
-                                label = "Adicionar foto",
-                                onClick = onPickGalleryImage,
-                                tag = "ribbon_add_photo_gallery_btn"
-                            )
-                            PhotoRibbonButton(
-                                icon = Icons.Default.CameraAlt,
-                                label = "Câmera",
-                                onClick = onCaptureCameraImage,
-                                tag = "ribbon_add_photo_camera_btn"
-                            )
-                            PhotoRibbonButton(
-                                icon = Icons.Default.AutoFixHigh,
-                                label = "Extrair linha",
-                                accent = true,
-                                onClick = { showExtractLineartDialog = true },
-                                tag = "ribbon_extract_line_btn"
-                            )
-                            PhotoRibbonButton(
-                                icon = Icons.Default.ContentCut,
-                                label = "Remover fundo",
-                                accent = true,
-                                onClick = { showRemoveBgDialog = true },
-                                tag = "ribbon_remove_bg_btn"
-                            )
-                            PhotoRibbonButton(
-                                icon = Icons.Default.DeleteSweep,
-                                label = "Limpar camada",
-                                onClick = { showClearConfirm = true },
-                                tag = "ribbon_clear_layer_btn"
-                            )
                         }
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                 }
-            }
-        ) { padding ->
-            if (isWideTablet) {
-                // ===== LAYOUT PAISAGEM / TABLET (Redmi Pad 2 Landscape) =====
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                ) {
-                    // Barra lateral esquerda SEMPRE VISÍVEL com ícone + nome em português de todas as canetas
+
+                // DOCK LATERAL DIREITO SEMPRE VISÍVEL EM TABLET/PAISAGEM (Camadas por padrão!)
+                if (isWideTablet) {
+                    VerticalDivider()
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 1.dp,
                         modifier = Modifier
-                            .width(98.dp)
+                            .width(324.dp)
                             .fillMaxHeight()
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState())
-                                .padding(vertical = 10.dp, horizontal = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ColorSwatchToolButton(
-                                color = editorState.selectedColor,
-                                selected = isPanelActive(ActiveSidePanel.COLOR),
-                                onClick = { openPanel(ActiveSidePanel.COLOR, toggleIfSame = false) }
-                            )
-
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
-
-                            ToolType.entries.forEach { tool ->
-                                ToolRailItem(
-                                    tool = tool,
-                                    selected = editorState.selectedTool == tool,
-                                    onClick = {
-                                        viewModel.selectTool(tool)
-                                        if (tool == ToolType.SHAPE || tool == ToolType.TEXT || tool == ToolType.STICKER) {
-                                            openPanel(ActiveSidePanel.TOOL_OPTIONS, toggleIfSame = false)
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Abas claras no topo do dock: Camadas | Pincéis | Cor | Opções
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                DockTab.entries.forEach { tab ->
+                                    val selected = activeDockTab == tab
+                                    Surface(
+                                        onClick = { activeDockTab = tab },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                            .testTag("dock_tab_${tab.name.lowercase()}")
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = tab.label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
                                         }
                                     }
+                                }
+                            }
+                            HorizontalDivider()
+                            Box(modifier = Modifier.weight(1f)) {
+                                DockPanelContent(
+                                    tab = activeDockTab,
+                                    editorState = editorState,
+                                    viewModel = viewModel,
+                                    onPickGalleryImage = onPickGalleryImage
                                 )
                             }
                         }
                     }
-
-                    VerticalDivider()
-
-                    // Área central do Canvas
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    ) {
-                        NyartDrawingSurface(
-                            editorState = editorState,
-                            settings = settings,
-                            isDarkTheme = isDarkTheme,
-                            onPushUndo = { viewModel.pushUndoSnapshot() },
-                            onStrokeCommitted = { viewModel.notifyCanvasMutated() },
-                            onZoomPanChanged = { s, px, py -> viewModel.setZoomAndPan(s, px, py) },
-                            onBucketTap = { x, y -> viewModel.applyBucketFill(x, y) },
-                            onEyedropperTap = { x, y -> viewModel.applyEyedropper(x, y) },
-                            onShapeCommitted = { a, b -> viewModel.applyShape(a, b) },
-                            onTextTap = { x, y -> viewModel.applyTextAt(x, y) },
-                            onStickerTap = { x, y -> viewModel.applyStickerAt(x, y) },
-                            onLayerBlocked = { msg -> viewModel.showMessage(msg) }
-                        )
-
-                        // Barra inferior com 3 toques SEPARADOS: Ferramenta | Espessura/Cor | Camada ativa
-                        EditorSeparatedStatusBar(
-                            editorState = editorState,
-                            activeLayerName = activeLayer?.name ?: "Camada",
-                            settings = settings,
-                            onTapTool = {
-                                if (hasContextualOptions) {
-                                    openPanel(ActiveSidePanel.TOOL_OPTIONS, toggleIfSame = false)
-                                } else {
-                                    openPanel(ActiveSidePanel.ALL_TOOLS, toggleIfSame = false)
-                                }
-                            },
-                            onTapBrushSize = { openPanel(ActiveSidePanel.COLOR, toggleIfSame = false) },
-                            onTapLayerName = { openPanel(ActiveSidePanel.LAYERS, toggleIfSame = false) },
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(14.dp)
-                        )
-
-                        if (editorState.isBusy) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.25f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
-                            }
-                        }
-                    }
-
-                    // Painel lateral direito FIXO em tablet/paisagem (inicia aberto em Camadas!)
-                    if (tabletDockOpen) {
-                        VerticalDivider()
-                        Surface(
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 1.dp,
-                            modifier = Modifier
-                                .width(342.dp)
-                                .fillMaxHeight()
-                        ) {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                // Abas claras no topo do painel lateral para alternar entre Camadas, Cor & Pincel e Opções
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    DockTabPill(
-                                        icon = Icons.Default.Layers,
-                                        label = "Camadas",
-                                        selected = tabletDockPanel == ActiveSidePanel.LAYERS,
-                                        onClick = { tabletDockPanel = ActiveSidePanel.LAYERS },
-                                        modifier = Modifier.weight(1f),
-                                        tag = "dock_tab_layers"
-                                    )
-                                    DockTabPill(
-                                        icon = Icons.Default.Palette,
-                                        label = "Cor",
-                                        selected = tabletDockPanel == ActiveSidePanel.COLOR,
-                                        onClick = { tabletDockPanel = ActiveSidePanel.COLOR },
-                                        modifier = Modifier.weight(1f),
-                                        tag = "dock_tab_color"
-                                    )
-                                    if (hasContextualOptions || tabletDockPanel == ActiveSidePanel.ALL_TOOLS || tabletDockPanel == ActiveSidePanel.TOOL_OPTIONS) {
-                                        DockTabPill(
-                                            icon = Icons.Default.Tune,
-                                            label = if (tabletDockPanel == ActiveSidePanel.ALL_TOOLS) "Todas" else "Opções",
-                                            selected = tabletDockPanel == ActiveSidePanel.TOOL_OPTIONS || tabletDockPanel == ActiveSidePanel.ALL_TOOLS,
-                                            onClick = {
-                                                tabletDockPanel = if (hasContextualOptions) ActiveSidePanel.TOOL_OPTIONS else ActiveSidePanel.ALL_TOOLS
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                            tag = "dock_tab_options"
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { tabletDockOpen = false },
-                                        modifier = Modifier.testTag("dock_close_btn")
-                                    ) {
-                                        Icon(Icons.Default.Close, contentDescription = "Recolher painel lateral")
-                                    }
-                                }
-                                HorizontalDivider()
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                    PanelContent(
-                                        activePanel = tabletDockPanel,
-                                        editorState = editorState,
-                                        viewModel = viewModel,
-                                        onSelectToolFromPicker = { tool ->
-                                            viewModel.selectTool(tool)
-                                            if (tool == ToolType.SHAPE || tool == ToolType.TEXT || tool == ToolType.STICKER) {
-                                                tabletDockPanel = ActiveSidePanel.TOOL_OPTIONS
-                                            }
-                                        },
-                                        onPickGallery = onPickGalleryImage,
-                                        onCaptureCamera = onCaptureCameraImage,
-                                        onExtractLineart = { showExtractLineartDialog = true },
-                                        onRemoveBackground = { showRemoveBgDialog = true }
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
-            } else {
-                // ===== LAYOUT RETRATO (Celular / Tablet Retrato) =====
-                Column(
+            }
+
+            // ==================== BARRA INFERIOR COM TOQUES SEPARADOS (FERRAMENTA | COR/TAMANHO | CAMADA ATIVA) ====================
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp,
+                shadowElevation = 4.dp
+            ) {
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    ) {
-                        NyartDrawingSurface(
-                            editorState = editorState,
-                            settings = settings,
-                            isDarkTheme = isDarkTheme,
-                            onPushUndo = { viewModel.pushUndoSnapshot() },
-                            onStrokeCommitted = { viewModel.notifyCanvasMutated() },
-                            onZoomPanChanged = { s, px, py -> viewModel.setZoomAndPan(s, px, py) },
-                            onBucketTap = { x, y -> viewModel.applyBucketFill(x, y) },
-                            onEyedropperTap = { x, y -> viewModel.applyEyedropper(x, y) },
-                            onShapeCommitted = { a, b -> viewModel.applyShape(a, b) },
-                            onTextTap = { x, y -> viewModel.applyTextAt(x, y) },
-                            onStickerTap = { x, y -> viewModel.applyStickerAt(x, y) },
-                            onLayerBlocked = { msg -> viewModel.showMessage(msg) }
-                        )
-
-                        // Barra inferior com 3 toques SEPARADOS: Ferramenta | Espessura/Cor | Camada ativa
-                        EditorSeparatedStatusBar(
-                            editorState = editorState,
-                            activeLayerName = activeLayer?.name ?: "Camada",
-                            settings = settings,
-                            onTapTool = {
-                                if (hasContextualOptions) {
-                                    openPanel(ActiveSidePanel.TOOL_OPTIONS, toggleIfSame = false)
-                                } else {
-                                    openPanel(ActiveSidePanel.ALL_TOOLS, toggleIfSame = false)
-                                }
-                            },
-                            onTapBrushSize = { openPanel(ActiveSidePanel.COLOR, toggleIfSame = false) },
-                            onTapLayerName = { openPanel(ActiveSidePanel.LAYERS, toggleIfSame = false) },
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(12.dp)
-                        )
-
-                        if (editorState.isBusy) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.25f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
-                            }
-                        }
-                    }
-
-                    // Barra inferior rolável de ferramentas com botão grande "Camadas" + "Cor" + todas as canetas
+                    // 1) Toque na Ferramenta/Pincel -> abre Pincéis (ou Opções)
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        tonalElevation = 3.dp,
-                        modifier = Modifier.fillMaxWidth()
+                        onClick = {
+                            if (editorState.selectedTool == ToolType.BRUSH || editorState.selectedTool == ToolType.ERASER) {
+                                openPanel(DockTab.BRUSHES)
+                            } else {
+                                openPanel(DockTab.OPTIONS)
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .height(48.dp)
+                            .testTag("bottom_tool_chip")
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            // Botão grande e claro "Camadas" na barra inferior em telas estreitas
-                            Surface(
-                                onClick = { portraitSheetPanel = ActiveSidePanel.LAYERS },
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (portraitSheetPanel == ActiveSidePanel.LAYERS) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                            Icon(toolIconFor(editorState.selectedTool), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                            Text(
+                                text = when (editorState.selectedTool) {
+                                    ToolType.BRUSH -> editorState.selectedBrush.label
+                                    ToolType.ERASER -> editorState.eraserStyle.label
+                                    else -> editorState.selectedTool.label
                                 },
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.testTag("portrait_bottom_layers_btn")
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Layers,
-                                        contentDescription = "Abrir camadas",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Text(
-                                        text = "Camadas (${editorState.layers.size})",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                            }
-
-                            ColorSwatchToolButton(
-                                color = editorState.selectedColor,
-                                selected = portraitSheetPanel == ActiveSidePanel.COLOR,
-                                onClick = { portraitSheetPanel = ActiveSidePanel.COLOR }
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-
-                            ToolType.entries.forEach { tool ->
-                                ToolRailItem(
-                                    tool = tool,
-                                    selected = editorState.selectedTool == tool,
-                                    onClick = {
-                                        viewModel.selectTool(tool)
-                                        if (tool == ToolType.SHAPE || tool == ToolType.TEXT || tool == ToolType.STICKER) {
-                                            portraitSheetPanel = ActiveSidePanel.TOOL_OPTIONS
-                                        }
-                                    }
-                                )
-                            }
                         }
                     }
-                }
 
-                // Bottom Sheet em retrato para Camadas, Cor & Pincel, Ferramentas e Opções
-                if (portraitSheetPanel != ActiveSidePanel.NONE) {
-                    ModalBottomSheet(
-                        onDismissRequest = { portraitSheetPanel = ActiveSidePanel.NONE },
-                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    // 2) Toque na Cor + Espessura + Opacidade -> abre Cor
+                    Surface(
+                        onClick = { openPanel(DockTab.COLOR) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .height(48.dp)
+                            .testTag("bottom_color_chip")
                     ) {
-                        PanelContent(
-                            activePanel = portraitSheetPanel,
-                            editorState = editorState,
-                            viewModel = viewModel,
-                            onSelectToolFromPicker = { tool ->
-                                viewModel.selectTool(tool)
-                                portraitSheetPanel = if (tool == ToolType.SHAPE || tool == ToolType.TEXT || tool == ToolType.STICKER) {
-                                    ActiveSidePanel.TOOL_OPTIONS
-                                } else {
-                                    ActiveSidePanel.NONE
-                                }
-                            },
-                            onPickGallery = {
-                                portraitSheetPanel = ActiveSidePanel.NONE
-                                onPickGalleryImage()
-                            },
-                            onCaptureCamera = {
-                                portraitSheetPanel = ActiveSidePanel.NONE
-                                onCaptureCameraImage()
-                            },
-                            onExtractLineart = {
-                                portraitSheetPanel = ActiveSidePanel.NONE
-                                showExtractLineartDialog = true
-                            },
-                            onRemoveBackground = {
-                                portraitSheetPanel = ActiveSidePanel.NONE
-                                showRemoveBgDialog = true
-                            }
-                        )
-                        Spacer(Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(editorState.selectedColor))
+                                    .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                            )
+                            val sizeLabel = if (editorState.selectedTool == ToolType.ERASER) editorState.eraserSize else editorState.brushSize
+                            val opLabel = if (editorState.selectedTool == ToolType.ERASER) editorState.eraserOpacity else editorState.brushOpacity
+                            Text(
+                                text = "${sizeLabel.roundToInt()}px • ${(opLabel * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    // 3) Toque no nome da Camada -> SEMPRE abre o painel de Camadas!
+                    Surface(
+                        onClick = { openPanel(DockTab.LAYERS) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier
+                            .weight(1.15f)
+                            .height(48.dp)
+                            .testTag("bottom_layer_chip")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Rounded.Layers, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(19.dp))
+                            Text(
+                                text = activeLayer?.name ?: "Camada",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    // ===== DIÁLOGOS DO EDITOR =====
+    // ==================== SHEETS (TELAS ESTREITAS / FERRAMENTAS) ====================
+    if (activeSheet != ActiveSheet.NONE) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { activeSheet = ActiveSheet.NONE },
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Box(modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp)) {
+                when (activeSheet) {
+                    ActiveSheet.LAYERS -> DockPanelContent(DockTab.LAYERS, editorState, viewModel, onPickGalleryImage)
+                    ActiveSheet.BRUSHES -> DockPanelContent(DockTab.BRUSHES, editorState, viewModel, onPickGalleryImage)
+                    ActiveSheet.COLOR -> DockPanelContent(DockTab.COLOR, editorState, viewModel, onPickGalleryImage)
+                    ActiveSheet.OPTIONS -> DockPanelContent(DockTab.OPTIONS, editorState, viewModel, onPickGalleryImage)
+                    ActiveSheet.ALL_TOOLS -> AllToolsPanel(
+                        selectedTool = editorState.selectedTool,
+                        onSelectTool = { viewModel.selectTool(it) },
+                        onPickGallery = onPickGalleryImage,
+                        onCaptureCamera = onCaptureCameraImage,
+                        onOpenExtractLineart = { showExtractActiveLayerDialog = true },
+                        onOpenRemoveBg = { filtersStartRemoveBg = true; showFiltersDialog = true },
+                        onOpenFilters = { filtersStartRemoveBg = false; showFiltersDialog = true },
+                        onOpenSymmetry = { showSymmetryDialog = true },
+                        onOpenCanvasDialog = { showCanvasDialog = true },
+                        onToggleReferenceWindow = { viewModel.toggleReferenceWindowVisible() },
+                        onClose = { activeSheet = ActiveSheet.NONE }
+                    )
+                    ActiveSheet.NONE -> Unit
+                }
+            }
+        }
+    }
+
+    // ==================== FLUXO PRINCIPAL: FOTO IMPORTADA -> "EXTRAIR DESENHO DE LINHA?" ====================
+    editorState.pendingPhotoImport?.let { pending ->
+        if (!editorState.showLineartLevelsForPending) {
+            AskExtractLineartDialog(
+                photoBitmap = pending.bitmap,
+                onYesExtractLines = { viewModel.openLineartExtractorForPendingPhoto() },
+                onNoKeepOriginal = { viewModel.confirmImportAsOriginalPhoto() },
+                onDismiss = { viewModel.cancelPendingPhotoImport() }
+            )
+        } else {
+            ExtractLineartLevelsDialog(
+                sourceBitmap = pending.bitmap,
+                title = "Extrair desenho de linha",
+                showPaintBelowToggle = false,
+                onDismiss = { viewModel.cancelPendingPhotoImport() },
+                onConfirm = { w, b, m, _ ->
+                    viewModel.confirmExtractedLineartFromPendingPhoto(w, b, m)
+                }
+            )
+        }
+    }
+
+    // Extrair linha de camada já existente (via Filtros ou botão rápido)
+    if (showExtractActiveLayerDialog && activeLayer != null) {
+        ExtractLineartLevelsDialog(
+            sourceBitmap = activeLayer.bitmap,
+            title = "Extrair linha de \"${activeLayer.name}\"",
+            showPaintBelowToggle = true,
+            onDismiss = { showExtractActiveLayerDialog = false },
+            onConfirm = { w, b, m, paintBelow ->
+                showExtractActiveLayerDialog = false
+                viewModel.applyExtractLineartOnActiveLayer(w, b, m, paintBelow)
+            }
+        )
+    }
+
+    // Filtros
+    if (showFiltersDialog && activeLayer != null) {
+        FiltersDialog(
+            activeLayerBitmap = activeLayer.bitmap,
+            activeLayerName = activeLayer.name,
+            initialTabRemoveBg = filtersStartRemoveBg,
+            onOpenExtractLineart = { showExtractActiveLayerDialog = true },
+            onApplyHsl = { br, ct, st, hu -> viewModel.applyHslFilter(br, ct, st, hu) },
+            onApplyBlur = { r -> viewModel.applyBlurFilter(r) },
+            onApplyOutline = { col, th -> viewModel.applyOutlineFilter(col, th) },
+            onApplyPixelate = { sz -> viewModel.applyPixelateFilter(sz) },
+            onApplyRemoveBg = { tol, soft -> viewModel.applyRemoveBackground(tol, soft) },
+            onApplyInvert = { viewModel.applyInvertFilter() },
+            onDismiss = { showFiltersDialog = false }
+        )
+    }
+
+    // Réguas & Simetria
+    if (showSymmetryDialog) {
+        SymmetrySelectorDialog(
+            currentMode = editorState.symmetryMode,
+            smartShapesEnabled = editorState.smartShapesEnabled,
+            onSelectMode = { viewModel.setSymmetryMode(it) },
+            onToggleSmartShapes = { viewModel.setSmartShapesEnabled(it) },
+            onDismiss = { showSymmetryDialog = false }
+        )
+    }
+
+    // Tela (Redimensionar / Girar / Espelhar)
+    if (showCanvasDialog) {
+        CanvasTransformDialog(
+            currentWidth = editorState.canvasWidth,
+            currentHeight = editorState.canvasHeight,
+            onResize = { w, h, sc -> viewModel.resizeCanvas(w, h, sc) },
+            onRotate90 = { cw -> viewModel.rotateEntireCanvas(cw) },
+            onFlipAll = { horiz -> viewModel.flipEntireCanvas(horiz) },
+            onDismiss = { showCanvasDialog = false }
+        )
+    }
+
+    // Salvar como
     if (showSaveAsDialog) {
         SaveAsDialog(
             initialName = editorState.projectName,
             backgroundType = editorState.backgroundType,
             onDismiss = { showSaveAsDialog = false },
-            onSaveProjectAs = { chosenName ->
-                showSaveAsDialog = false
-                viewModel.saveProjectAs(chosenName)
-            },
-            onExportDocument = { chosenName, asJpg ->
-                showSaveAsDialog = false
-                onSaveAsDocument(chosenName, asJpg)
-            }
+            onSaveProjectAs = { name -> viewModel.saveProjectAs(name) },
+            onExportDocument = { fileName, asJpg -> onSaveAsDocument(fileName, asJpg) }
         )
     }
 
-    if (showJpgTransparencyWarning) {
+    // Confirmar exclusão do projeto atual
+    if (showDeleteProjectConfirm) {
         AlertDialog(
-            onDismissRequest = { showJpgTransparencyWarning = false },
-            title = { Text("Fundo transparente no JPG") },
-            text = {
-                Text(
-                    "Seu desenho usa fundo transparente (xadrez). O formato JPG não suporta transparência e preencherá o fundo de branco. Para manter a transparência de verdade, exporte em PNG."
-                )
-            },
+            onDismissRequest = { showDeleteProjectConfirm = false },
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Excluir projeto?", fontWeight = FontWeight.Bold) },
+            text = { Text("Tem certeza que deseja excluir \"${editorState.projectName}\"? Essa ação não pode ser desfeita.") },
             confirmButton = {
-                Button(onClick = {
-                    showJpgTransparencyWarning = false
-                    viewModel.exportImage(asJpg = false)
-                }) {
-                    Text("Exportar PNG (transparente)")
-                }
+                Button(
+                    onClick = {
+                        showDeleteProjectConfirm = false
+                        viewModel.deleteProject(editorState.projectId)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Excluir") }
             },
             dismissButton = {
-                OutlinedButton(onClick = {
-                    showJpgTransparencyWarning = false
-                    viewModel.exportImage(asJpg = true)
-                }) {
-                    Text("Continuar JPG (branco)")
-                }
-            }
-        )
-    }
-
-    if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text("Limpar camada atual?") },
-            text = { Text("Todo o conteúdo da camada \"${activeLayer?.name ?: "atual"}\" será apagado (você pode desfazer).") },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.clearActiveLayer()
-                    showClearConfirm = false
-                }) { Text("Limpar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text("Cancelar") }
-            }
-        )
-    }
-
-    if (showRemoveBgDialog) {
-        RemoveBackgroundDialog(
-            sourceBitmap = activeLayer?.bitmap,
-            onDismiss = { showRemoveBgDialog = false },
-            onApply = { tolerance, softEdge ->
-                showRemoveBgDialog = false
-                viewModel.applyRemoveBackground(tolerance, softEdge)
-            }
-        )
-    }
-
-    if (showExtractLineartDialog) {
-        ExtractLineartDialog(
-            sourceBitmap = activeLayer?.bitmap,
-            onDismiss = { showExtractLineartDialog = false },
-            onApply = { threshold, smooth, createPaintBelow ->
-                showExtractLineartDialog = false
-                viewModel.applyExtractLineart(threshold, smooth, createPaintBelow)
-            }
-        )
-    }
-
-    if (showRenameDialog) {
-        AlertDialog(
-            onDismissRequest = { showRenameDialog = false },
-            title = { Text("Renomear projeto") },
-            text = {
-                OutlinedTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it.take(100) },
-                    label = { Text("Nome") },
-                    singleLine = true
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.renameProject(editorState.projectId, renameText)
-                    showRenameDialog = false
-                }) { Text("Salvar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text("Cancelar") }
+                TextButton(onClick = { showDeleteProjectConfirm = false }) { Text("Cancelar") }
             }
         )
     }
 }
 
 @Composable
-private fun PanelContent(
-    activePanel: ActiveSidePanel,
+private fun DockPanelContent(
+    tab: DockTab,
     editorState: EditorUiState,
     viewModel: NyartViewModel,
-    onSelectToolFromPicker: (ToolType) -> Unit,
-    onPickGallery: () -> Unit,
-    onCaptureCamera: () -> Unit,
-    onExtractLineart: () -> Unit,
-    onRemoveBackground: () -> Unit
+    onPickGalleryImage: () -> Unit
 ) {
-    when (activePanel) {
-        ActiveSidePanel.COLOR -> ColorAndBrushPanel(
-            selectedColor = editorState.selectedColor,
-            brushSize = editorState.brushSize,
-            brushOpacity = editorState.brushOpacity,
-            onColorChanged = { viewModel.selectColor(it) },
-            onBrushSizeChanged = { viewModel.setBrushSize(it) },
-            onBrushOpacityChanged = { viewModel.setBrushOpacity(it) }
-        )
-
-        ActiveSidePanel.LAYERS -> LayersPanel(
+    when (tab) {
+        DockTab.LAYERS -> LayersPanel(
             layers = editorState.layers,
             activeLayerId = editorState.activeLayerId,
             backgroundType = editorState.backgroundType,
             backgroundColor = editorState.backgroundColor,
-            selectedBrushColor = editorState.selectedColor,
+            selectedColor = editorState.selectedColor,
             onSelectLayer = { viewModel.selectLayer(it) },
-            onAddTransparent = { viewModel.addTransparentLayer() },
-            onAddColored = { viewModel.addColoredLayer(it) },
-            onDeleteLayer = { viewModel.deleteLayer(it) },
+            onAddTransparentLayer = { viewModel.addTransparentLayer() },
+            onAddColoredLayer = { viewModel.addColoredLayer(it) },
+            onImportPhotoLayer = onPickGalleryImage,
             onDuplicateLayer = { viewModel.duplicateLayer(it) },
+            onDeleteLayer = { viewModel.deleteLayer(it) },
             onMoveUp = { viewModel.moveLayerUp(it) },
             onMoveDown = { viewModel.moveLayerDown(it) },
             onToggleVisible = { viewModel.toggleLayerVisibility(it) },
             onToggleLock = { viewModel.toggleLayerLock(it) },
+            onToggleAlphaLock = { viewModel.toggleLayerAlphaLock(it) },
+            onToggleClipping = { viewModel.toggleLayerClipping(it) },
+            onSetBlendMode = { id, m -> viewModel.setLayerBlendMode(id, m) },
             onOpacityChange = { id, op -> viewModel.setLayerOpacity(id, op) },
-            onRenameLayer = { id, name -> viewModel.renameLayer(id, name) },
+            onRenameLayer = { id, n -> viewModel.renameLayer(id, n) },
+            onFlipLayer = { horiz -> viewModel.flipActiveLayer(horiz) },
+            onInvertLayer = { viewModel.applyInvertFilter() },
+            onTransformLayer = { viewModel.selectTool(ToolType.TRANSFORM) },
             onMergeDown = { viewModel.mergeLayerDown(it) },
             onFlattenAll = { viewModel.flattenAllLayers() },
-            onBackgroundChange = { type, color -> viewModel.setBackground(type, color) }
+            onClearActive = { viewModel.clearActiveLayer() },
+            onSetBackground = { t, c -> viewModel.setBackground(t, c) }
         )
 
-        ActiveSidePanel.ALL_TOOLS -> AllToolsPanel(
+        DockTab.BRUSHES -> BrushPickerPanel(
             selectedTool = editorState.selectedTool,
-            onSelectTool = onSelectToolFromPicker,
-            onPickGallery = onPickGallery,
-            onCaptureCamera = onCaptureCamera,
-            onExtractLineart = onExtractLineart,
-            onRemoveBackground = onRemoveBackground
+            selectedBrush = editorState.selectedBrush,
+            eraserStyle = editorState.eraserStyle,
+            selectedColor = editorState.selectedColor,
+            brushSize = editorState.brushSize,
+            brushOpacity = editorState.brushOpacity,
+            eraserSize = editorState.eraserSize,
+            eraserOpacity = editorState.eraserOpacity,
+            stabilizerLevel = editorState.stabilizerLevel,
+            smartShapesEnabled = editorState.smartShapesEnabled,
+            onSelectBrush = { viewModel.selectBrush(it) },
+            onSelectEraserStyle = { viewModel.selectEraserStyle(it) },
+            onBrushSizeChange = { viewModel.setBrushSize(it) },
+            onBrushOpacityChange = { viewModel.setBrushOpacity(it) },
+            onEraserSizeChange = { viewModel.setEraserSize(it) },
+            onEraserOpacityChange = { viewModel.setEraserOpacity(it) },
+            onStabilizerChange = { viewModel.setStabilizerLevel(it) },
+            onSmartShapesChange = { viewModel.setSmartShapesEnabled(it) }
         )
 
-        ActiveSidePanel.TOOL_OPTIONS -> when (editorState.selectedTool) {
-            ToolType.SHAPE -> ShapeOptionsPanel(
-                selectedShape = editorState.selectedShape,
-                filled = editorState.shapeFilled,
-                previewColor = editorState.selectedColor,
-                onSelectShape = { viewModel.selectShape(it) },
-                onFilledChange = { viewModel.setShapeFilled(it) }
-            )
-            ToolType.TEXT -> TextOptionsPanel(
-                config = editorState.textConfig,
-                onUpdate = { viewModel.updateTextConfig(it) }
-            )
-            ToolType.STICKER -> StickerPickerPanel(
-                selectedSticker = editorState.selectedSticker,
-                stickerSize = editorState.stickerSize,
-                onSelectSticker = { viewModel.selectSticker(it) },
-                onSizeChange = { viewModel.setStickerSize(it) }
-            )
-            else -> ColorAndBrushPanel(
-                selectedColor = editorState.selectedColor,
-                brushSize = editorState.brushSize,
-                brushOpacity = editorState.brushOpacity,
-                onColorChanged = { viewModel.selectColor(it) },
-                onBrushSizeChanged = { viewModel.setBrushSize(it) },
-                onBrushOpacityChanged = { viewModel.setBrushOpacity(it) }
-            )
-        }
+        DockTab.COLOR -> ColorAndBrushPanel(
+            selectedColor = editorState.selectedColor,
+            recentColors = editorState.recentColors,
+            brushSize = editorState.brushSize,
+            brushOpacity = editorState.brushOpacity,
+            onColorSelected = { viewModel.selectColor(it) },
+            onBrushSizeChange = { viewModel.setBrushSize(it) },
+            onBrushOpacityChange = { viewModel.setBrushOpacity(it) }
+        )
 
-        ActiveSidePanel.NONE -> Unit
+        DockTab.OPTIONS -> ToolOptionsPanel(
+            state = editorState,
+            onSelectShape = { viewModel.selectShape(it) },
+            onSetShapeFilled = { viewModel.setShapeFilled(it) },
+            onUpdateTextConfig = { viewModel.updateTextConfig(it) },
+            onSelectSticker = { viewModel.selectSticker(it) },
+            onStickerSizeChange = { viewModel.setStickerSize(it) },
+            onSetBucketRef = { viewModel.setBucketReferenceMode(it) },
+            onSetBucketTolerance = { viewModel.setBucketTolerance(it) },
+            onSetMagicWandTolerance = { viewModel.setMagicWandTolerance(it) },
+            onInvertSelection = { viewModel.invertSelection() },
+            onFillSelection = { viewModel.fillSelection() },
+            onEraseSelection = { viewModel.eraseSelection() },
+            onClearSelection = { viewModel.clearSelection() },
+            onSelectFrame = { viewModel.selectFrame(it) },
+            onFrameStrokeChange = { viewModel.setFrameStrokeWidth(it) },
+            onFrameMarginChange = { viewModel.setFrameMargin(it) },
+            onApplyFrame = { viewModel.applyFrameStamp() },
+            onUpdateTransform = { viewModel.updateTransformDraft(it) },
+            onApplyTransform = { viewModel.applyTransformDraft() },
+            onCancelTransform = { viewModel.cancelTransformDraft() },
+            onSetSymmetry = { viewModel.setSymmetryMode(it) },
+            onSmartShapesChange = { viewModel.setSmartShapesEnabled(it) },
+            onBrushSizeChange = { viewModel.setBrushSize(it) },
+            onBrushOpacityChange = { viewModel.setBrushOpacity(it) }
+        )
     }
 }
 
 @Composable
-private fun TopBarActionPill(
-    icon: ImageVector,
+private fun TopChipButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    selected: Boolean,
-    highlighted: Boolean = false,
+    highlighted: Boolean,
     onClick: () -> Unit,
-    tag: String
+    testTag: String
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = when {
-            selected -> MaterialTheme.colorScheme.primaryContainer
-            highlighted -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.surface
-        },
-        border = when {
-            selected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-            highlighted -> null
-            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        },
+        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        border = if (highlighted) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
         modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .testTag(tag)
+            .height(48.dp)
+            .testTag(testTag)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = when {
-                    highlighted -> MaterialTheme.colorScheme.onPrimary
-                    selected -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
+                icon,
+                contentDescription = label,
+                tint = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (highlighted) FontWeight.ExtraBold else FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    testTag: String,
+    highlight: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = Modifier
+            .height(40.dp)
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(17.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = when {
-                    highlighted -> MaterialTheme.colorScheme.onPrimary
-                    selected -> MaterialTheme.colorScheme.onPrimaryContainer
-                    else -> MaterialTheme.colorScheme.onSurface
-                }
+                maxLines = 1
             )
-        }
-    }
-}
-
-@Composable
-private fun PhotoRibbonButton(
-    icon: ImageVector,
-    label: String,
-    accent: Boolean = false,
-    onClick: () -> Unit,
-    tag: String
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (accent) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (accent) MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant
-        ),
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .testTag(tag)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (accent) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (accent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-private fun DockTabPill(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tag: String
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .testTag(tag)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun ColorSwatchToolButton(
-    color: Int,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-            .testTag("editor_color_panel_btn")
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(Color(color))
-                .border(
-                    width = if (selected) 3.dp else 2.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    shape = CircleShape
-                )
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Cor",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
-private fun ToolRailItem(
-    tool: ToolType,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .testTag("tool_${tool.name.lowercase()}")
-    ) {
-        Column(
-            modifier = Modifier
-                .width(78.dp)
-                .padding(vertical = 10.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = toolIconVector(tool),
-                contentDescription = tool.label,
-                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(23.dp)
-            )
-            Text(
-                text = tool.label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-/**
- * Barra flutuante inferior com 3 toques SEPARADOS:
- * 1) Nome da ferramenta -> abre Ferramentas/Opções
- * 2) Cor + Espessura -> abre Cor & Pincel
- * 3) Nome da camada ativa -> SEMPRE abre o painel de Camadas
- */
-@Composable
-private fun EditorSeparatedStatusBar(
-    editorState: EditorUiState,
-    activeLayerName: String,
-    settings: AppSettings,
-    onTapTool: () -> Unit,
-    onTapBrushSize: () -> Unit,
-    onTapLayerName: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // 1) Ferramenta ativa -> abre ferramentas
-        Surface(
-            onClick = onTapTool,
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 2.dp,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("status_tool_btn")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = toolIconVector(editorState.selectedTool),
-                    contentDescription = "Abrir ferramentas",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = editorState.selectedTool.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        // 2) Cor + Espessura -> abre ajustes de Cor & Pincel
-        Surface(
-            onClick = onTapBrushSize,
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 2.dp,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("status_brush_btn")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(Color(editorState.selectedColor))
-                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                )
-                Text(
-                    text = "${editorState.brushSize.roundToInt()}px",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        // 3) Nome da camada ativa -> SEMPRE abre o painel de Camadas
-        Surface(
-            onClick = onTapLayerName,
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
-            shadowElevation = 2.dp,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("status_layer_btn")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Layers,
-                    contentDescription = "Abrir painel de camadas",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = activeLayerName,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        if (settings.stylusOnly) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.94f),
-                shadowElevation = 2.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Gesture,
-                        contentDescription = "Modo só caneta ativo",
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text("Só caneta", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                }
-            }
         }
     }
 }

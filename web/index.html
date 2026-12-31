@@ -2,442 +2,175 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nyart Web v1.0.1 — Ateliê de Pintura</title>
-  <link rel="stylesheet" href="./style.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nyart v2.0.0 — Estúdio de Desenho e Pintura</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
     <!-- BARRA SUPERIOR PRINCIPAL -->
     <header class="topbar">
-      <div class="brand-group">
-        <div class="brand-badge" aria-hidden="true">🎨</div>
-        <div>
-          <strong class="brand-title">Nyart</strong>
-          <span class="brand-sub">Web Studio v1.0.1</span>
-        </div>
-        <input id="projectNameInput" class="project-name-input" type="text" value="Meu Desenho" maxlength="100" aria-label="Nome do projeto" />
+      <div class="topbar-group">
+        <button id="btnGallery" class="pill-btn primary-soft" title="Minha Galeria">🎨 Galeria</button>
+        <input id="projectNameInput" class="project-name-input" type="text" value="Meu Desenho" maxlength="80" aria-label="Nome do projeto" />
+        <span id="canvasDimBadge" class="dim-badge">1080×1080</span>
       </div>
 
-      <div class="top-actions">
-        <button id="btnNewProject" class="btn-chip" title="Criar novo desenho">✨ Novo</button>
-        <button id="btnOpenProjects" class="btn-chip" title="Abrir projetos salvos">📁 Projetos</button>
-        <button id="btnAllTools" class="btn-chip lilac" title="Ver todas as ferramentas organizadas">🖌️ Ferramentas</button>
-        <div class="divider-v"></div>
-        <button id="btnUndo" class="btn-icon" title="Desfazer (Ctrl+Z)">↩️</button>
-        <button id="btnRedo" class="btn-icon" title="Refazer (Ctrl+Y)">↪️</button>
-        <div class="divider-v"></div>
-        <button id="btnZoomOut" class="btn-icon" title="Diminuir zoom">➖</button>
-        <button id="btnZoomFit" class="btn-chip" title="Ajustar à tela"><span id="zoomLabel">100%</span></button>
-        <button id="btnZoomIn" class="btn-icon" title="Aumentar zoom">➕</button>
-        <button id="btnLockZoom" class="btn-chip" title="Travar zoom/pan">🔓 Travar zoom</button>
-        <div class="divider-v"></div>
-        <button id="btnSaveProject" class="btn-chip" title="Salvar projeto rapidamente">💾 Salvar</button>
-        <button id="btnSaveAs" class="btn-chip primary" title="Escolher nome e formato (Projeto, PNG transparente ou JPG)">💾 Salvar como</button>
-        <button id="btnExportPng" class="btn-chip mint" title="Baixar PNG mantendo transparência">PNG</button>
-        <button id="btnExportJpg" class="btn-chip" title="Baixar JPG">JPG</button>
-        <button id="btnImportNyart" class="btn-chip" title="Abrir arquivo .nyart.json">Abrir .nyart</button>
-        <input id="fileImportNyart" type="file" accept=".json,.nyart.json" hidden />
-        <div class="divider-v"></div>
-        <button id="btnCloudStatus" class="btn-chip lilac" title="Nuvem Firebase e Configurações">☁️ Nuvem</button>
-        <button id="btnToggleTheme" class="btn-icon" title="Tema claro/escuro">🌙</button>
+      <!-- DESFAZER E REFAZER BEM VISÍVEIS NA BARRA PRINCIPAL -->
+      <div class="topbar-group undo-redo-group">
+        <button id="btnUndo" class="icon-action-btn" title="Desfazer (Ctrl+Z)" disabled>↩ Desfazer</button>
+        <button id="btnRedo" class="icon-action-btn" title="Refazer (Ctrl+Y)" disabled>↪ Refazer</button>
+      </div>
+
+      <div class="topbar-group topbar-scroll">
+        <button id="btnZoomOut" class="mini-btn" title="Afastar">−</button>
+        <button id="btnZoomReset" class="mini-btn" title="Ajustar tela">100%</button>
+        <button id="btnZoomIn" class="mini-btn" title="Aproximar">+</button>
+        <button id="btnZoomLock" class="mini-btn" title="Travar zoom">🔓</button>
+
+        <button id="btnAllTools" class="pill-btn">🧰 Ferramentas</button>
+        <button id="btnSymmetry" class="pill-btn">📐 Réguas</button>
+        <button id="btnFilters" class="pill-btn">✨ Filtros</button>
+        <button id="btnCanvasOps" class="pill-btn">🖼️ Tela</button>
+        <button id="btnReference" class="pill-btn">📌 Referência</button>
+        <button id="btnToggleLayersMobile" class="pill-btn accent-soft">📚 Camadas</button>
+        <button id="btnSaveAsTop" class="pill-btn">💾 Salvar como</button>
+
+        <!-- MENU ORGANIZADO -->
+        <div class="menu-wrapper">
+          <button id="btnMainMenu" class="pill-btn primary-solid">☰ Menu</button>
+          <div id="mainMenuDropdown" class="dropdown-menu hidden">
+            <button data-menu="export-png">⬇️ Guardar imagem (PNG transparente)</button>
+            <button data-menu="export-jpg">⬇️ Guardar imagem (JPG)</button>
+            <button data-menu="save">💾 Salvar projeto</button>
+            <button data-menu="save-as">📝 Salvar como...</button>
+            <hr />
+            <button data-menu="add-photo">📷 Adicionar foto (Galeria)</button>
+            <button data-menu="add-camera">📸 Adicionar foto (Câmera)</button>
+            <button data-menu="reference">📌 Janela de Referência</button>
+            <button data-menu="canvas-ops">🖼️ Tela (Tamanho / Girar)</button>
+            <hr />
+            <button data-menu="duplicate">📄 Duplicar projeto</button>
+            <button data-menu="open-file">📂 Abrir arquivo .nyart.json</button>
+            <button data-menu="toggle-theme">🌓 Alternar claro / escuro</button>
+            <hr />
+            <button data-menu="delete" class="danger-item">🗑️ Excluir projeto</button>
+          </div>
+        </div>
       </div>
     </header>
 
-    <!-- SEÇÃO "FOTO" SEMPRE VISÍVEL (Adicionar foto, Câmera, Extrair linha, Remover fundo) -->
-    <nav class="photo-ribbon" aria-label="Ações de foto e recorte">
-      <span class="ribbon-title">📸 Foto:</span>
-      <button id="btnImportImg" class="btn-chip" title="Importar foto da galeria/computador como nova camada">🖼️ Adicionar foto</button>
-      <input id="fileImportImg" type="file" accept="image/*" hidden />
-      <button id="btnCameraImg" class="btn-chip" title="Capturar foto pela câmera">📷 Câmera</button>
-      <input id="fileCameraImg" type="file" accept="image/*" capture="environment" hidden />
-      <button id="btnExtractLine" class="btn-chip lilac" title="Extrair linhas escuras para pintar por baixo">🪄 Extrair linha</button>
-      <button id="btnRemoveBg" class="btn-chip lilac" title="Remover fundo da foto gerando transparência">✂️ Remover fundo</button>
-      <button id="btnClearLayer" class="btn-chip" title="Limpar camada atual">🧹 Limpar camada</button>
-    </nav>
+    <!-- FAIXA RÁPIDA DE FOTO / LINHA / FUNDO / SELEÇÃO / TRANSFORMAR -->
+    <div class="quickbar">
+      <button id="btnQuickPhoto" class="quick-pill">📷 Adicionar foto</button>
+      <button id="btnQuickCamera" class="quick-pill">📸 Câmera</button>
+      <button id="btnQuickExtractLine" class="quick-pill highlight">✏️ Extrair linha</button>
+      <button id="btnQuickRemoveBg" class="quick-pill">🪄 Remover fundo</button>
 
-    <!-- ÁREA PRINCIPAL -->
-    <main class="workspace-grid">
-      <!-- BARRA DE FERRAMENTAS ESQUERDA SEMPRE VISÍVEL -->
-      <aside class="tool-rail" aria-label="Ferramentas de desenho">
-        <button class="tool-btn active" data-tool="pen"><span>🖊️</span><small>Caneta</small></button>
-        <button class="tool-btn" data-tool="pencil"><span>✏️</span><small>Lápis</small></button>
-        <button class="tool-btn" data-tool="soft"><span>🖌️</span><small>Pincel</small></button>
-        <button class="tool-btn" data-tool="marker"><span>🖍️</span><small>Marcador</small></button>
-        <button class="tool-btn" data-tool="airbrush"><span>💨</span><small>Aerógrafo</small></button>
-        <button class="tool-btn" data-tool="eraser"><span>🧽</span><small>Borracha</small></button>
-        <button class="tool-btn" data-tool="bucket"><span>🪣</span><small>Balde</small></button>
-        <button class="tool-btn" data-tool="eyedropper"><span>💧</span><small>Conta-gotas</small></button>
-        <button class="tool-btn" data-tool="shape"><span>💖</span><small>Formas</small></button>
-        <button class="tool-btn" data-tool="text"><span>🔤</span><small>Texto</small></button>
-        <button class="tool-btn" data-tool="sticker"><span>✨</span><small>Adesivos</small></button>
-      </aside>
+      <label class="quick-toggle" title="Segure o traço parado para encaixar linha, círculo ou retângulo perfeito">
+        <input type="checkbox" id="chkSmartShapes" checked />
+        <span>Formas inteligentes</span>
+      </label>
 
-      <!-- CANVAS CENTRAL -->
-      <section class="canvas-stage" id="canvasStage">
-        <div id="canvasViewport" class="canvas-viewport">
-          <canvas id="displayCanvas"></canvas>
+      <label class="quick-slider-label">
+        <span>Estab.</span>
+        <input type="range" id="quickStabilizer" min="0" max="10" value="3" />
+        <strong id="quickStabilizerVal">3</strong>
+      </label>
+
+      <div id="selectionBar" class="context-bar hidden">
+        <span>Seleção ativa:</span>
+        <button id="btnSelFill" class="mini-pill">Preencher</button>
+        <button id="btnSelErase" class="mini-pill">Apagar</button>
+        <button id="btnSelInvert" class="mini-pill">Inverter</button>
+        <button id="btnSelClear" class="mini-pill">Limpar</button>
+      </div>
+
+      <div id="transformBar" class="context-bar mint hidden">
+        <span>Transformando camada:</span>
+        <button id="btnTransformApply" class="mini-pill ok">✓ Aplicar</button>
+        <button id="btnTransformCancel" class="mini-pill">✕ Cancelar</button>
+      </div>
+    </div>
+
+    <!-- CORPO PRINCIPAL: TRILHO ESQUERDO + CANVAS + DOCK DIREITO -->
+    <main class="workspace">
+      <!-- TRILHO ESQUERDO SEMPRE VISÍVEL (13 FERRAMENTAS) -->
+      <aside id="toolRail" class="tool-rail" aria-label="Ferramentas de desenho"></aside>
+
+      <!-- ÁREA DO CANVAS + JANELA FLUTUANTE DE REFERÊNCIA -->
+      <section id="canvasStage" class="canvas-stage">
+        <canvas id="mainCanvas"></canvas>
+
+        <!-- JANELA DE REFERÊNCIA FLUTUANTE (NÃO ENTRA NA ARTE!) -->
+        <div id="referenceWindow" class="ref-window hidden" style="left: 18px; top: 18px;">
+          <div id="refHeader" class="ref-header">
+            <span>📌 Referência</span>
+            <div class="ref-header-btns">
+              <button id="btnRefCollapse" title="Minimizar">▾</button>
+              <button id="btnRefClose" title="Fechar">✕</button>
+            </div>
+          </div>
+          <div id="refBody" class="ref-body">
+            <div id="refEmpty" class="ref-empty">
+              <p>Abra uma imagem de referência para copiar. Ela nunca entra na arte salva!</p>
+              <button id="btnRefPickEmpty" class="pill-btn primary-solid">Escolher imagem</button>
+            </div>
+            <div id="refPreviewWrap" class="ref-preview-wrap hidden">
+              <canvas id="refCanvas" title="Clique para capturar a cor da referência"></canvas>
+              <small class="ref-hint">Clique na foto para capturar a cor • Arraste o topo</small>
+              <div class="ref-controls">
+                <button id="btnRefChange" title="Trocar imagem">🖼️</button>
+                <button id="btnRefZoomOut" title="Afastar">−</button>
+                <button id="btnRefZoomIn" title="Aproximar">+</button>
+                <button id="btnRefFlip" title="Espelhar">⇄</button>
+                <button id="btnRefGray" title="Preto e branco (valores)">◑</button>
+              </div>
+            </div>
+          </div>
         </div>
-
-        <!-- BARRA INFERIOR COM 3 TOQUES SEPARADOS: Ferramenta | Espessura/Cor | Camada -->
-        <div class="floating-status-bar" aria-label="Atalhos rápidos">
-          <button id="statusToolBtn" class="status-pill" title="Abrir todas as ferramentas">
-            <span id="statusToolLabel">🖊️ Caneta</span>
-          </button>
-          <button id="statusBrushBtn" class="status-pill" title="Ajustar cor e espessura do pincel">
-            <span id="statusColorDot" class="status-color-dot"></span>
-            <span id="statusBrushLabel">14px</span>
-          </button>
-          <button id="statusLayerBtn" class="status-pill active-layer-pill" title="Abrir painel de camadas">
-            <span>📚</span>
-            <span id="statusLayerLabel">Camada 1</span>
-          </button>
-        </div>
-
-        <div id="statusToast" class="status-toast hidden"></div>
       </section>
 
-      <!-- PAINEL DIREITO FIXO (CAMADAS, OPÇÕES & CORES) -->
-      <aside class="side-panel">
-        <!-- Opções contextuais (Formas com miniaturas desenhadas / Texto / Adesivos) -->
-        <section id="shapeOptions" class="panel-card hidden">
-          <div class="panel-header"><h3>💖 Formas (arraste na tela)</h3></div>
-          <div class="shape-thumb-grid" id="shapeChips">
-            <button class="shape-thumb-card" data-shape="line" type="button">
-              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
-                <line x1="7" y1="33" x2="33" y2="7" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" />
-              </svg>
-              <span>Linha</span>
-            </button>
-            <button class="shape-thumb-card" data-shape="rect" type="button">
-              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
-                <rect x="6" y="9" width="28" height="22" rx="2" stroke="currentColor" stroke-width="3" fill="none" />
-              </svg>
-              <span>Retângulo</span>
-            </button>
-            <button class="shape-thumb-card" data-shape="circle" type="button">
-              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
-                <circle cx="20" cy="20" r="13" stroke="currentColor" stroke-width="3" fill="none" />
-              </svg>
-              <span>Círculo</span>
-            </button>
-            <button class="shape-thumb-card" data-shape="triangle" type="button">
-              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
-                <polygon points="20,6 34,33 6,33" stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none" />
-              </svg>
-              <span>Triângulo</span>
-            </button>
-            <button class="shape-thumb-card" data-shape="star" type="button">
-              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
-                <polygon points="20,5 24.4,14.2 34.5,15.5 27.1,22.4 29,32.5 20,27.6 11,32.5 12.9,22.4 5.5,15.5 15.6,14.2" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" fill="none" />
-              </svg>
-              <span>Estrela</span>
-            </button>
-            <button class="shape-thumb-card active" data-shape="heart" type="button">
-              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
-                <path d="M20 34 C11 27, 5 21, 5 14 C5 9, 9 6, 13.5 6 C16.6 6, 18.8 7.8, 20 10.2 C21.2 7.8, 23.4 6, 26.5 6 C31 6, 35 9, 35 14 C35 21, 29 27, 20 34 Z" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" fill="none" />
-              </svg>
-              <span>Coração</span>
-            </button>
-          </div>
-          <label class="toggle-row">
-            <span>Preencher forma (ou só contorno)</span>
-            <input id="shapeFilled" type="checkbox" />
-          </label>
-        </section>
-
-        <section id="textOptions" class="panel-card hidden">
-          <div class="panel-header"><h3>🔤 Texto (clique na tela)</h3></div>
-          <input id="textInput" class="text-field" type="text" value="Nyart!" placeholder="Digite seu texto" />
-          <select id="textFont" class="text-field">
-            <option value="sans-serif">Padrão</option>
-            <option value="Georgia, serif">Serifada</option>
-            <option value="monospace">Monoespaçada</option>
-            <option value="cursive">Cursiva</option>
-          </select>
-          <div class="row-gap">
-            <label class="toggle-inline"><input id="textBold" type="checkbox" checked /> Negrito</label>
-            <label class="toggle-inline"><input id="textItalic" type="checkbox" /> Itálico</label>
-          </div>
-          <label class="slider-label"><span>Tamanho</span><span id="textSizeVal">56 px</span></label>
-          <input id="textSize" type="range" min="18" max="180" value="56" />
-        </section>
-
-        <section id="stickerOptions" class="panel-card hidden">
-          <div class="panel-header"><h3>✨ Adesivos (clique na tela)</h3></div>
-          <label class="slider-label"><span>Tamanho</span><span id="stickerSizeVal">96 px</span></label>
-          <input id="stickerSize" type="range" min="32" max="220" value="96" />
-          <div id="stickerGrid" class="sticker-grid"></div>
-        </section>
-
-        <!-- CAMADAS NA LATERAL (SEMPRE VISÍVEIS!) -->
-        <section id="layersPanelCard" class="panel-card layers-card">
-          <div class="panel-header">
-            <h3>📚 Camadas (<span id="layerCount">1</span>)</h3>
-          </div>
-
-          <div class="layer-add-stack">
-            <button id="btnAddLayer" class="btn-chip primary full-btn">+ Nova camada transparente</button>
-            <button id="btnAddColorLayer" class="btn-chip full-btn">+ Nova camada colorida</button>
-          </div>
-
-          <label class="slider-label">
-            <span>Opacidade da camada</span>
-            <span id="layerOpacityVal">100%</span>
-          </label>
-          <input id="layerOpacity" type="range" min="0" max="100" value="100" />
-
-          <div class="row-gap">
-            <button id="btnMergeDown" class="mini-chip">Mesclar abaixo</button>
-            <button id="btnFlattenAll" class="mini-chip">Achatar tudo</button>
-          </div>
-
-          <div id="layerList" class="layer-list"></div>
-
-          <!-- FUNDO VISUAL (TRANSPARENTE XADREZ / BRANCO / COLORIDO) -->
-          <div class="bg-section">
-            <div class="panel-header">
-              <strong class="sub-heading">Fundo da página</strong>
-              <input id="bgColorPicker" type="color" value="#ffeef6" title="Cor do fundo" />
-            </div>
-            <div class="bg-cards-row" id="editorBgCards">
-              <button type="button" class="bg-card" data-bg="TRANSPARENT">
-                <span class="bg-preview checkerboard-bg"></span>
-                <small>Transparente</small>
-              </button>
-              <button type="button" class="bg-card active" data-bg="WHITE">
-                <span class="bg-preview white-bg"></span>
-                <small>Branco</small>
-              </button>
-              <button type="button" class="bg-card" data-bg="COLOR">
-                <span class="bg-preview color-bg" id="editorBgColorPreview"></span>
-                <small>Colorido</small>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <!-- COR & PINCEL -->
-        <section id="colorPanelCard" class="panel-card">
-          <div class="panel-header">
-            <h3>🎨 Cor & Pincel</h3>
-            <span id="brushSummary" class="badge">14 px • 100%</span>
-          </div>
-          <div class="color-row">
-            <input id="colorPicker" type="color" value="#e04c8a" aria-label="Escolher cor" />
-            <div id="swatchGrid" class="swatch-grid"></div>
-          </div>
-          <label class="slider-label">
-            <span>Espessura</span>
-            <span id="sizeVal">14 px</span>
-          </label>
-          <input id="brushSize" type="range" min="2" max="110" value="14" />
-          <label class="slider-label">
-            <span>Opacidade</span>
-            <span id="opacityVal">100%</span>
-          </label>
-          <input id="brushOpacity" type="range" min="5" max="100" value="100" />
-        </section>
+      <!-- DOCK LATERAL DIREITO (CAMADAS / PINCÉIS / COR / OPÇÕES) -->
+      <aside id="rightDock" class="right-dock">
+        <div class="dock-tabs">
+          <button class="dock-tab active" data-tab="layers">Camadas</button>
+          <button class="dock-tab" data-tab="brushes">Pincéis</button>
+          <button class="dock-tab" data-tab="color">Cor</button>
+          <button class="dock-tab" data-tab="options">Opções</button>
+        </div>
+        <div id="dockLayers" class="dock-panel active"></div>
+        <div id="dockBrushes" class="dock-panel"></div>
+        <div id="dockColor" class="dock-panel"></div>
+        <div id="dockOptions" class="dock-panel"></div>
       </aside>
     </main>
+
+    <!-- BARRA INFERIOR COM TOQUES SEPARADOS -->
+    <footer class="bottombar">
+      <button id="bottomToolBtn" class="status-chip">🖌️ Caneta de pena</button>
+      <button id="bottomColorBtn" class="status-chip">
+        <span id="bottomColorDot" class="color-dot"></span>
+        <span id="bottomSizeOpacity">14px • 100%</span>
+      </button>
+      <button id="bottomLayerBtn" class="status-chip accent-soft">📚 Camada 1</button>
+    </footer>
   </div>
 
-  <!-- MODAL: TODAS AS FERRAMENTAS -->
-  <dialog id="modalAllTools" class="nyart-modal wide">
-    <h2>🖌️ Todas as ferramentas</h2>
-    <p class="hint">Escolha uma ferramenta ou ação de foto com conforto.</p>
+  <!-- INPUTS OCULTOS PARA ARQUIVOS / CÂMERA / REFERÊNCIA -->
+  <input id="photoFileInput" type="file" accept="image/*" class="hidden" />
+  <input id="cameraFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
+  <input id="refFileInput" type="file" accept="image/*" class="hidden" />
+  <input id="projectFileInput" type="file" accept=".json,.nyart.json" class="hidden" />
 
-    <div class="tools-group">
-      <h4>Canetas & Pincéis</h4>
-      <div class="tools-modal-grid">
-        <button class="tool-modal-card" data-pick-tool="pen"><span>🖊️</span><strong>Caneta</strong></button>
-        <button class="tool-modal-card" data-pick-tool="pencil"><span>✏️</span><strong>Lápis</strong></button>
-        <button class="tool-modal-card" data-pick-tool="soft"><span>🖌️</span><strong>Pincel</strong></button>
-        <button class="tool-modal-card" data-pick-tool="marker"><span>🖍️</span><strong>Marcador</strong></button>
-        <button class="tool-modal-card" data-pick-tool="airbrush"><span>💨</span><strong>Aerógrafo</strong></button>
-        <button class="tool-modal-card" data-pick-tool="eraser"><span>🧽</span><strong>Borracha</strong></button>
-      </div>
-    </div>
+  <!-- MODAL GENÉRICO (GALERIA, NOVA TELA, EXTRAIR LINHA, FILTROS, TELA, RÉGUAS, SALVAR COMO, FERRAMENTAS) -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div id="modalCard" class="modal-card" role="dialog" aria-modal="true"></div>
+  </div>
 
-    <div class="tools-group">
-      <h4>Pintura, Formas, Texto & Adesivos</h4>
-      <div class="tools-modal-grid">
-        <button class="tool-modal-card" data-pick-tool="bucket"><span>🪣</span><strong>Balde</strong></button>
-        <button class="tool-modal-card" data-pick-tool="eyedropper"><span>💧</span><strong>Conta-gotas</strong></button>
-        <button class="tool-modal-card" data-pick-tool="shape"><span>💖</span><strong>Formas</strong></button>
-        <button class="tool-modal-card" data-pick-tool="text"><span>🔤</span><strong>Texto</strong></button>
-        <button class="tool-modal-card" data-pick-tool="sticker"><span>✨</span><strong>Adesivos</strong></button>
-      </div>
-    </div>
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden"></div>
 
-    <div class="tools-group">
-      <h4>Foto & Recorte</h4>
-      <div class="row-gap">
-        <button id="modalPickPhoto" class="btn-chip">🖼️ Adicionar foto</button>
-        <button id="modalPickCamera" class="btn-chip">📷 Câmera</button>
-        <button id="modalPickExtract" class="btn-chip lilac">🪄 Extrair linha</button>
-        <button id="modalPickRemoveBg" class="btn-chip lilac">✂️ Remover fundo</button>
-      </div>
-    </div>
-
-    <div class="modal-actions">
-      <button class="btn-chip" data-close>Fechar</button>
-    </div>
-  </dialog>
-
-  <!-- MODAL: SALVAR COMO (NOME + FORMATO) -->
-  <dialog id="modalSaveAs" class="nyart-modal">
-    <h2>💾 Salvar como</h2>
-    <label for="saveAsName">Nome do arquivo ou projeto</label>
-    <input id="saveAsName" class="text-field" value="Meu Desenho" maxlength="100" />
-
-    <label>Formato</label>
-    <div class="save-as-options" id="saveAsFormats">
-      <label class="format-radio-card">
-        <input type="radio" name="saveAsFormat" value="png" checked />
-        <div>
-          <strong>PNG (com transparência)</strong>
-          <small>Baixa imagem .png preservando fundo transparente real.</small>
-        </div>
-      </label>
-      <label class="format-radio-card">
-        <input type="radio" name="saveAsFormat" value="jpg" />
-        <div>
-          <strong>JPG (arquivo compacto)</strong>
-          <small>Baixa imagem .jpg (fundo transparente vira branco).</small>
-        </div>
-      </label>
-      <label class="format-radio-card">
-        <input type="radio" name="saveAsFormat" value="project" />
-        <div>
-          <strong>Projeto Nyart (local + nuvem)</strong>
-          <small>Salva com todas as camadas editáveis no navegador e nuvem.</small>
-        </div>
-      </label>
-      <label class="format-radio-card">
-        <input type="radio" name="saveAsFormat" value="nyartjson" />
-        <div>
-          <strong>Arquivo .nyart.json</strong>
-          <small>Baixa arquivo portátil com todas as camadas.</small>
-        </div>
-      </label>
-    </div>
-
-    <p id="saveAsJpgWarning" class="warning-banner hidden">
-      ⚠️ Seu desenho está com fundo transparente. O formato JPG preencherá o fundo de branco. Escolha PNG para manter transparência!
-    </p>
-
-    <div class="modal-actions">
-      <button class="btn-chip" data-close>Cancelar</button>
-      <button id="confirmSaveAs" class="btn-chip primary">Salvar agora</button>
-    </div>
-  </dialog>
-
-  <!-- MODAL: NOVO PROJETO -->
-  <dialog id="modalNewProject" class="nyart-modal">
-    <h2>✨ Novo projeto</h2>
-    <label for="newProjName">Nome</label>
-    <input id="newProjName" class="text-field" value="Meu Desenho" maxlength="100" />
-    <label for="newProjPreset">Tamanho da tela</label>
-    <select id="newProjPreset" class="text-field">
-      <option value="1080x1080">Quadrado (1080 × 1080)</option>
-      <option value="1080x1350">Retrato 4:5 (1080 × 1350)</option>
-      <option value="1920x1080">Paisagem HD (1920 × 1080)</option>
-      <option value="1080x1920">Stories 9:16 (1080 × 1920)</option>
-      <option value="2048x1536">Tablet 4:3 (2048 × 1536)</option>
-      <option value="1240x1754">Folha A4 (1240 × 1754)</option>
-    </select>
-    <label>Fundo inicial</label>
-    <div class="bg-cards-row" id="newProjBgCards">
-      <button type="button" class="bg-card" data-new-bg="TRANSPARENT">
-        <span class="bg-preview checkerboard-bg"></span>
-        <small>Transparente</small>
-      </button>
-      <button type="button" class="bg-card active" data-new-bg="WHITE">
-        <span class="bg-preview white-bg"></span>
-        <small>Branco</small>
-      </button>
-      <button type="button" class="bg-card" data-new-bg="COLOR">
-        <span class="bg-preview color-bg" id="newProjBgColorPreview"></span>
-        <small>Colorido</small>
-      </button>
-    </div>
-    <div id="newProjColorRow" class="row-gap hidden" style="margin-top:8px;">
-      <small>Cor do fundo:</small>
-      <input id="newProjBgColor" type="color" value="#ffeef6" />
-    </div>
-    <div class="modal-actions">
-      <button class="btn-chip" data-close>Cancelar</button>
-      <button id="confirmNewProj" class="btn-chip primary">Criar tela</button>
-    </div>
-  </dialog>
-
-  <!-- MODAL: REMOVER FUNDO -->
-  <dialog id="modalRemoveBg" class="nyart-modal">
-    <h2>✂️ Remover fundo</h2>
-    <p class="hint">Remove a cor de fundo a partir das bordas da camada ativa, gerando transparência real.</p>
-    <label class="slider-label"><span>Tolerância</span><span id="rmBgTolVal">38</span></label>
-    <input id="rmBgTol" type="range" min="8" max="120" value="38" />
-    <div class="modal-actions">
-      <button class="btn-chip" data-close>Cancelar</button>
-      <button id="confirmRemoveBg" class="btn-chip primary">Aplicar</button>
-    </div>
-  </dialog>
-
-  <!-- MODAL: EXTRAIR LINHA -->
-  <dialog id="modalExtractLine" class="nyart-modal">
-    <h2>🪄 Extrair linha (Lineart)</h2>
-    <p class="hint">Extrai linhas escuras para uma nova camada transparente no topo, deixando você pintar por baixo sem cobrir os contornos.</p>
-    <label class="slider-label"><span>Limiar de luminância</span><span id="lineThreshVal">155</span></label>
-    <input id="lineThresh" type="range" min="40" max="230" value="155" />
-    <label class="toggle-row">
-      <span>Suavizar ruído</span>
-      <input id="lineSmooth" type="checkbox" checked />
-    </label>
-    <label class="toggle-row">
-      <span>Criar camada de pintura abaixo</span>
-      <input id="linePaintBelow" type="checkbox" checked />
-    </label>
-    <div class="modal-actions">
-      <button class="btn-chip" data-close>Cancelar</button>
-      <button id="confirmExtractLine" class="btn-chip primary">Extrair</button>
-    </div>
-  </dialog>
-
-  <!-- MODAL: PROJETOS SALVOS (LOCAL + NUVEM) -->
-  <dialog id="modalProjects" class="nyart-modal wide">
-    <h2>📁 Projetos salvos</h2>
-    <p class="hint">Projetos locais (IndexedDB no navegador) e projetos sincronizados na nuvem Firebase.</p>
-    <div id="projectsGrid" class="projects-grid"></div>
-    <div class="modal-actions">
-      <button class="btn-chip" data-close>Fechar</button>
-    </div>
-  </dialog>
-
-  <!-- MODAL: NUVEM FIREBASE & CONFIGURAÇÕES -->
-  <dialog id="modalCloud" class="nyart-modal wide">
-    <h2>☁️ Nuvem gratuita (Firebase)</h2>
-    <p class="hint">
-      Cole abaixo a configuração Web do seu projeto Firebase (salva apenas no seu navegador) e o ID do banco Firestore para sincronizar os mesmos projetos entre PC e Android!
-    </p>
-    <div id="cloudUserBox" class="cloud-box">
-      <span id="cloudUserLabel">Não conectado (modo 100% offline local)</span>
-      <div class="row-gap">
-        <button id="btnGoogleLogin" class="btn-chip primary">Entrar com Google</button>
-        <button id="btnCloudSyncNow" class="btn-chip mint hidden">Sincronizar</button>
-        <button id="btnGoogleLogout" class="btn-chip hidden">Sair</button>
-      </div>
-    </div>
-    <label>ID do Banco Firestore (padrão: <code>(default)</code> ou o ID do seu projeto)</label>
-    <input id="firebaseDbIdInput" class="text-field" placeholder="(default)" />
-    <label>Configuração Web do Firebase (JSON)</label>
-    <textarea id="firebaseConfigInput" class="text-area" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
-    <div class="modal-actions">
-      <button id="btnSaveFirebaseConfig" class="btn-chip lilac">Salvar configuração</button>
-      <button class="btn-chip" data-close>Fechar</button>
-    </div>
-  </dialog>
-
-  <script type="module" src="./app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

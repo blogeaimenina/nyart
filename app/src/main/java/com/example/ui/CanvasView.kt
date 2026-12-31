@@ -3,672 +3,1159 @@ package com.example.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PointF
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.engine.DrawingEngine
+import com.example.engine.SmartShapeDetector
 import com.example.model.AppSettings
 import com.example.model.BackgroundType
+import com.example.model.BrushStyle
+import com.example.model.EraserStyle
+import com.example.model.InputMode
 import com.example.model.LayerData
 import com.example.model.ShapeType
+import com.example.model.SymmetryMode
 import com.example.model.ToolType
+import com.example.model.TransformDraft
 import com.example.viewmodel.EditorUiState
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-/**
- * Composable que hospeda o motor visual de pintura de alta taxa de quadros.
- */
 @Composable
-fun NyartDrawingSurface(
+fun NyartCanvasHost(
     editorState: EditorUiState,
     settings: AppSettings,
-    isDarkTheme: Boolean,
-    onPushUndo: () -> Unit,
-    onStrokeCommitted: () -> Unit,
-    onZoomPanChanged: (scale: Float, panX: Float, panY: Float) -> Unit,
-    onBucketTap: (Float, Float) -> Unit,
-    onEyedropperTap: (Float, Float) -> Unit,
-    onShapeCommitted: (PointF, PointF) -> Unit,
-    onTextTap: (Float, Float) -> Unit,
-    onStickerTap: (Float, Float) -> Unit,
-    onLayerBlocked: (String) -> Unit,
+    selectionMask: BooleanArray?,
+    onRequestUndoSnapshot: () -> Unit,
+    onCheckCanDraw: () -> Boolean,
+    onStrokeCompleted: () -> Unit,
+    onSmartShapeSnapped: (String) -> Unit,
+    onApplyBucket: (Float, Float) -> Unit,
+    onApplyEyedropper: (Float, Float) -> Unit,
+    onApplyShape: (PointF, PointF) -> Unit,
+    onApplyText: (Float, Float) -> Unit,
+    onApplySticker: (Float, Float) -> Unit,
+    onApplyMagicWand: (Float, Float) -> Unit,
+    onLassoCompleted: (List<PointF>) -> Unit,
+    onUpdateTransformDraft: ((TransformDraft) -> TransformDraft) -> Unit,
+    onZoomPanChanged: (Float, Float, Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     AndroidView(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("drawing_canvas"),
-        factory = { ctx ->
-            NyartCanvasView(ctx)
-        },
+        modifier = modifier.fillMaxSize(),
+        factory = { ctx -> NyartDrawingSurfaceView(ctx) },
         update = { view ->
-            view.syncState(
+            view.bindState(
                 state = editorState,
                 settings = settings,
-                isDarkTheme = isDarkTheme,
-                onPushUndo = onPushUndo,
-                onStrokeCommitted = onStrokeCommitted,
-                onZoomPanChanged = onZoomPanChanged,
-                onBucketTap = onBucketTap,
-                onEyedropperTap = onEyedropperTap,
-                onShapeCommitted = onShapeCommitted,
-                onTextTap = onTextTap,
-                onStickerTap = onStickerTap,
-                onLayerBlocked = onLayerBlocked
+                selectionMask = selectionMask,
+                onRequestUndoSnapshot = onRequestUndoSnapshot,
+                onCheckCanDraw = onCheckCanDraw,
+                onStrokeCompleted = onStrokeCompleted,
+                onSmartShapeSnapped = onSmartShapeSnapped,
+                onApplyBucket = onApplyBucket,
+                onApplyEyedropper = onApplyEyedropper,
+                onApplyShape = onApplyShape,
+                onApplyText = onApplyText,
+                onApplySticker = onApplySticker,
+                onApplyMagicWand = onApplyMagicWand,
+                onLassoCompleted = onLassoCompleted,
+                onUpdateTransformDraft = onUpdateTransformDraft,
+                onZoomPanChanged = onZoomPanChanged
             )
         }
     )
 }
 
 /**
- * View nativa otimizada para pintura com curvas quadráticas suaves,
- * camada temporária de traço (para marcador/pincel translúcido sem emendas),
- * zoom/pan com 2 dedos, trava de zoom e rejeição de palma para caneta genérica.
+ * View nativa de alta fluidez para desenho no Redmi Pad 2:
+ * - Cache separado de camadas (belowCache + camada ativa/overlay + aboveCache) para traços sem lag
+ * - Estabilizador de traço ajustável (0..10)
+ * - Formas Inteligentes (segurar o traço parado por ~440ms -> Linha, Círculo, Elipse ou Retângulo perfeito!)
+ * - 12 estilos de pincel, borracha dura/suave com opacidade, borrar, desfoque, réguas/simetria, laço e transformar
+ * - Modos de entrada (Caneta e dedo / Só caneta / Só dedo) + rejeição de palma + trava de zoom
  */
-private class NyartCanvasView(context: Context) : View(context) {
+@SuppressLint("ViewConstructor")
+class NyartDrawingSurfaceView(context: Context) : View(context) {
 
-    private var state: EditorUiState = EditorUiState()
-    private var settings: AppSettings = AppSettings()
-    private var isDarkTheme: Boolean = false
+    private var layers: List<LayerData> = emptyList()
+    private var activeLayerId: String = ""
+    private var canvasWidth: Int = 1080
+    private var canvasHeight: Int = 1080
+    private var backgroundType: BackgroundType = BackgroundType.WHITE
+    private var backgroundColor: Int = Color.WHITE
+    private var selectedTool: ToolType = ToolType.BRUSH
+    private var selectedBrush: BrushStyle = BrushStyle.DIP_PEN
+    private var eraserStyle: EraserStyle = EraserStyle.HARD
+    private var selectedColor: Int = 0xFFE04C8A.toInt()
+    private var brushSize: Float = 14f
+    private var brushOpacity: Float = 1f
+    private var eraserSize: Float = 28f
+    private var eraserOpacity: Float = 1f
+    private var stabilizerLevel: Int = 3
+    private var smartShapesEnabled: Boolean = true
+    private var symmetryMode: SymmetryMode = SymmetryMode.NONE
+    private var selectedShape: ShapeType = ShapeType.HEART
+    private var shapeFilled: Boolean = false
+    private var selectionMask: BooleanArray? = null
+    private var selectionOverlayBitmap: Bitmap? = null
+    private var transformDraft: TransformDraft? = null
 
-    private var onPushUndo: () -> Unit = {}
-    private var onStrokeCommitted: () -> Unit = {}
+    private var zoomScale: Float = 1f
+    private var panOffsetX: Float = 0f
+    private var panOffsetY: Float = 0f
+    private var isZoomLocked: Boolean = false
+    private var inputMode: InputMode = InputMode.ALL
+    private var palmRejection: Boolean = true
+    private var palmSensitivity: Float = 0.55f
+    private var lastRevision: Long = -1L
+
+    private var onRequestUndoSnapshot: () -> Unit = {}
+    private var onCheckCanDraw: () -> Boolean = { true }
+    private var onStrokeCompleted: () -> Unit = {}
+    private var onSmartShapeSnapped: (String) -> Unit = {}
+    private var onApplyBucket: (Float, Float) -> Unit = { _, _ -> }
+    private var onApplyEyedropper: (Float, Float) -> Unit = { _, _ -> }
+    private var onApplyShape: (PointF, PointF) -> Unit = { _, _ -> }
+    private var onApplyText: (Float, Float) -> Unit = { _, _ -> }
+    private var onApplySticker: (Float, Float) -> Unit = { _, _ -> }
+    private var onApplyMagicWand: (Float, Float) -> Unit = { _, _ -> }
+    private var onLassoCompleted: (List<PointF>) -> Unit = {}
+    private var onUpdateTransformDraft: ((TransformDraft) -> TransformDraft) -> Unit = {}
     private var onZoomPanChanged: (Float, Float, Float) -> Unit = { _, _, _ -> }
-    private var onBucketTap: (Float, Float) -> Unit = { _, _ -> }
-    private var onEyedropperTap: (Float, Float) -> Unit = { _, _ -> }
-    private var onShapeCommitted: (PointF, PointF) -> Unit = { _, _ -> }
-    private var onTextTap: (Float, Float) -> Unit = { _, _ -> }
-    private var onStickerTap: (Float, Float) -> Unit = { _, _ -> }
-    private var onLayerBlocked: (String) -> Unit = {}
 
-    // Buffer temporário para traço translúcido/suave sem sobreposição escura nos pontos
-    private var strokeOverlayBitmap: Bitmap? = null
+    // Caches para desenho sem lag
+    private var belowCache: Bitmap? = null
+    private var aboveCache: Bitmap? = null
+    private var splitCacheReady: Boolean = false
+    private var strokeOverlay: Bitmap? = null
     private var strokeOverlayCanvas: Canvas? = null
-    private var useStrokeOverlay: Boolean = false
+    private var activeStrokeBackup: Bitmap? = null
 
-    // Estado da interação de traço
-    private var activeStrokePointerId: Int = MotionEvent.INVALID_POINTER_ID
-    private var isDrawingStroke: Boolean = false
-    private var isDraggingShape: Boolean = false
-    private var shapeStartCanvas: PointF? = null
-    private var shapeEndCanvas: PointF? = null
-    private var lastRawPoint: PointF? = null
-    private var lastMidPoint: PointF? = null
-    private var strokeSeed: Int = 0
-    private var activeToolForStroke: ToolType = ToolType.PEN
+    // Estado de desenho atual
+    private var isDrawingStroke = false
+    private var isDirectLayerStroke = false
+    private var isStraightRulerPreview = false
+    private var activePointerId = MotionEvent.INVALID_POINTER_ID
+    private var strokeDownTime = 0L
+    private var strokeSeed = 1
+    private var prevPoint = PointF()
+    private var lastMid = PointF()
+    private var smoothPoint = PointF()
+    private var straightStart = PointF()
+    private var straightEnd = PointF()
 
-    // Estado do gesto de 2 dedos (pinça + arrastar)
-    private var isTwoFingerGesturing: Boolean = false
-    private var prevSpan: Float = 0f
-    private var prevMidX: Float = 0f
-    private var prevMidY: Float = 0f
-    private var localZoom: Float = 1f
-    private var localPanX: Float = 0f
-    private var localPanY: Float = 0f
+    // Formas inteligentes (segurar parado para encaixar)
+    private val smartPoints = ArrayList<PointF>(256)
+    private var lastRawScreenX = 0f
+    private var lastRawScreenY = 0f
+    private var snappedSmartShape: SmartShapeDetector.DetectedShape? = null
+    private val smartHoldRunnable = Runnable { trySnapSmartShape() }
 
-    // Transformação tela <-> canvas
-    private val displayMatrix = Matrix()
-    private val inverseMatrix = Matrix()
+    // Forma manual (ToolType.SHAPE)
+    private var isDraggingShape = false
+    private var shapeStart = PointF()
+    private var shapeEnd = PointF()
 
-    // Paints reutilizáveis
-    private val bgWorkspacePaint = Paint()
-    private val sheetShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x2A000000
-    }
-    private val sheetBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    // Laço (ToolType.LASSO)
+    private var isDraggingLasso = false
+    private val lassoPoints = ArrayList<PointF>(256)
+
+    // Transformar camada (ToolType.TRANSFORM)
+    private var isDraggingTransform = false
+    private var transformLastX = 0f
+    private var transformLastY = 0f
+    private var isMultiTouchTransform = false
+    private var transformPrevDist = 1f
+    private var transformPrevAngle = 0f
+
+    // Gestos 2 dedos (pinça/pan do canvas)
+    private var isPinchingCanvas = false
+    private var prevPinchDist = 1f
+    private var prevPinchMidX = 0f
+    private var prevPinchMidY = 0f
+
+    // Pincéis/paints reutilizáveis (zero alocação em onDraw!)
+    private val checkerPaint = Paint().apply { isAntiAlias = false }
+    private val bgFillPaint = Paint()
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2f
+        color = Color.argb(65, 110, 90, 140)
     }
-    private val solidBgPaint = Paint()
-    private val checkerLightPaint = Paint().apply { color = 0xFFFFFFFF.toInt() }
-    private val checkerDarkPaint = Paint().apply { color = 0xFFD0C8D6.toInt() }
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(30, 30, 20, 50)
+    }
     private val layerPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val eraserPreviewPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+    }
+    private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+        color = Color.argb(175, 224, 76, 138)
+        pathEffect = DashPathEffect(floatArrayOf(12f, 10f), 0f)
+    }
+    private val lassoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        color = Color.argb(230, 125, 92, 230)
+        pathEffect = DashPathEffect(floatArrayOf(10f, 8f), 0f)
+    }
+    private val transformBoxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        color = Color.argb(220, 32, 169, 142)
+        pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
+    }
 
-    fun syncState(
+    private val drawMatrix = Matrix()
+    private val inverseMatrix = Matrix()
+    private val tempPoint = FloatArray(2)
+    private val canvasRectF = RectF()
+
+    init {
+        isFocusable = true
+        isFocusableInTouchMode = true
+        buildCheckerShader()
+    }
+
+    private fun buildCheckerShader() {
+        val tile = 24
+        val bmp = Bitmap.createBitmap(tile * 2, tile * 2, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p1 = Paint().apply { color = Color.rgb(246, 243, 250) }
+        val p2 = Paint().apply { color = Color.rgb(220, 214, 232) }
+        c.drawRect(0f, 0f, tile.toFloat(), tile.toFloat(), p1)
+        c.drawRect(tile.toFloat(), tile.toFloat(), (tile * 2).toFloat(), (tile * 2).toFloat(), p1)
+        c.drawRect(tile.toFloat(), 0f, (tile * 2).toFloat(), tile.toFloat(), p2)
+        c.drawRect(0f, tile.toFloat(), tile.toFloat(), (tile * 2).toFloat(), p2)
+        checkerPaint.shader = BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
+
+    fun bindState(
         state: EditorUiState,
         settings: AppSettings,
-        isDarkTheme: Boolean,
-        onPushUndo: () -> Unit,
-        onStrokeCommitted: () -> Unit,
-        onZoomPanChanged: (Float, Float, Float) -> Unit,
-        onBucketTap: (Float, Float) -> Unit,
-        onEyedropperTap: (Float, Float) -> Unit,
-        onShapeCommitted: (PointF, PointF) -> Unit,
-        onTextTap: (Float, Float) -> Unit,
-        onStickerTap: (Float, Float) -> Unit,
-        onLayerBlocked: (String) -> Unit
+        selectionMask: BooleanArray?,
+        onRequestUndoSnapshot: () -> Unit,
+        onCheckCanDraw: () -> Boolean,
+        onStrokeCompleted: () -> Unit,
+        onSmartShapeSnapped: (String) -> Unit,
+        onApplyBucket: (Float, Float) -> Unit,
+        onApplyEyedropper: (Float, Float) -> Unit,
+        onApplyShape: (PointF, PointF) -> Unit,
+        onApplyText: (Float, Float) -> Unit,
+        onApplySticker: (Float, Float) -> Unit,
+        onApplyMagicWand: (Float, Float) -> Unit,
+        onLassoCompleted: (List<PointF>) -> Unit,
+        onUpdateTransformDraft: ((TransformDraft) -> TransformDraft) -> Unit,
+        onZoomPanChanged: (Float, Float, Float) -> Unit
     ) {
-        val sizeChanged = this.state.canvasWidth != state.canvasWidth || this.state.canvasHeight != state.canvasHeight
-        this.state = state
-        this.settings = settings
-        this.isDarkTheme = isDarkTheme
-        this.onPushUndo = onPushUndo
-        this.onStrokeCommitted = onStrokeCommitted
+        val sizeChanged = state.canvasWidth != canvasWidth || state.canvasHeight != canvasHeight
+        val needsRedraw = sizeChanged ||
+            state.canvasRevision != lastRevision ||
+            state.activeLayerId != activeLayerId ||
+            state.backgroundType != backgroundType ||
+            state.backgroundColor != backgroundColor ||
+            state.zoomScale != zoomScale ||
+            state.panOffsetX != panOffsetX ||
+            state.panOffsetY != panOffsetY ||
+            state.symmetryMode != symmetryMode ||
+            state.transformDraft != transformDraft ||
+            state.selectionOverlayBitmap !== selectionOverlayBitmap
+
+        this.layers = state.layers
+        this.activeLayerId = state.activeLayerId
+        this.canvasWidth = state.canvasWidth
+        this.canvasHeight = state.canvasHeight
+        this.backgroundType = state.backgroundType
+        this.backgroundColor = state.backgroundColor
+        this.selectedTool = state.selectedTool
+        this.selectedBrush = state.selectedBrush
+        this.eraserStyle = state.eraserStyle
+        this.selectedColor = state.selectedColor
+        this.brushSize = state.brushSize
+        this.brushOpacity = state.brushOpacity
+        this.eraserSize = state.eraserSize
+        this.eraserOpacity = state.eraserOpacity
+        this.stabilizerLevel = state.stabilizerLevel
+        this.smartShapesEnabled = state.smartShapesEnabled
+        this.symmetryMode = state.symmetryMode
+        this.selectedShape = state.selectedShape
+        this.shapeFilled = state.shapeFilled
+        this.selectionMask = selectionMask
+        this.selectionOverlayBitmap = state.selectionOverlayBitmap
+        this.transformDraft = state.transformDraft
+        this.zoomScale = state.zoomScale
+        this.panOffsetX = state.panOffsetX
+        this.panOffsetY = state.panOffsetY
+        this.isZoomLocked = state.isZoomLocked
+        this.inputMode = settings.inputMode
+        this.palmRejection = settings.palmRejection
+        this.palmSensitivity = settings.palmSensitivity
+        this.lastRevision = state.canvasRevision
+
+        this.onRequestUndoSnapshot = onRequestUndoSnapshot
+        this.onCheckCanDraw = onCheckCanDraw
+        this.onStrokeCompleted = onStrokeCompleted
+        this.onSmartShapeSnapped = onSmartShapeSnapped
+        this.onApplyBucket = onApplyBucket
+        this.onApplyEyedropper = onApplyEyedropper
+        this.onApplyShape = onApplyShape
+        this.onApplyText = onApplyText
+        this.onApplySticker = onApplySticker
+        this.onApplyMagicWand = onApplyMagicWand
+        this.onLassoCompleted = onLassoCompleted
+        this.onUpdateTransformDraft = onUpdateTransformDraft
         this.onZoomPanChanged = onZoomPanChanged
-        this.onBucketTap = onBucketTap
-        this.onEyedropperTap = onEyedropperTap
-        this.onShapeCommitted = onShapeCommitted
-        this.onTextTap = onTextTap
-        this.onStickerTap = onStickerTap
-        this.onLayerBlocked = onLayerBlocked
 
-        if (!isTwoFingerGesturing) {
-            localZoom = state.zoomScale
-            localPanX = state.panOffsetX
-            localPanY = state.panOffsetY
-        }
         if (sizeChanged) {
-            strokeOverlayBitmap?.recycle()
-            strokeOverlayBitmap = null
-            strokeOverlayCanvas = null
+            releaseCaches()
         }
-        invalidate()
+        if (needsRedraw) {
+            invalidate()
+        }
     }
 
-    private fun ensureStrokeOverlay(): Canvas? {
-        val w = state.canvasWidth
-        val h = state.canvasHeight
-        if (w <= 0 || h <= 0) return null
-        val existing = strokeOverlayBitmap
-        if (existing == null || existing.isRecycled || existing.width != w || existing.height != h) {
-            strokeOverlayBitmap = DrawingEngine.createEmptyBitmap(w, h)
-            strokeOverlayCanvas = Canvas(strokeOverlayBitmap!!)
-        }
-        return strokeOverlayCanvas
+    private fun releaseCaches() {
+        belowCache?.recycle(); belowCache = null
+        aboveCache?.recycle(); aboveCache = null
+        strokeOverlay?.recycle(); strokeOverlay = null
+        strokeOverlayCanvas = null
+        activeStrokeBackup?.recycle(); activeStrokeBackup = null
+        splitCacheReady = false
     }
 
-    private fun computeDisplayMatrix() {
-        val vw = width.toFloat().coerceAtLeast(1f)
-        val vh = height.toFloat().coerceAtLeast(1f)
-        val cw = state.canvasWidth.toFloat().coerceAtLeast(1f)
-        val ch = state.canvasHeight.toFloat().coerceAtLeast(1f)
+    override fun onDetachedFromWindow() {
+        removeCallbacks(smartHoldRunnable)
+        releaseCaches()
+        super.onDetachedFromWindow()
+    }
 
+    private fun ensureStrokeOverlay(): Canvas {
+        val ov = strokeOverlay
+        if (ov == null || ov.isRecycled || ov.width != canvasWidth || ov.height != canvasHeight) {
+            ov?.recycle()
+            val fresh = DrawingEngine.createEmptyBitmap(canvasWidth, canvasHeight)
+            strokeOverlay = fresh
+            strokeOverlayCanvas = Canvas(fresh)
+        } else {
+            ov.eraseColor(Color.TRANSPARENT)
+        }
+        return strokeOverlayCanvas!!
+    }
+
+    /**
+     * Prepara cache dividido (belowCache + aboveCache) no início do traço.
+     * Assim o onDraw durante ACTION_MOVE faz apenas 3 blits em vez de compor todas as camadas!
+     */
+    private fun prepareSplitLayerCache() {
+        splitCacheReady = false
+        val activeIdx = layers.indexOfFirst { it.id == activeLayerId }
+        if (activeIdx < 0) return
+        val active = layers[activeIdx]
+        // Se a camada ativa faz parte de um grupo de Clipping, fazemos renderização completa exata
+        val hasClippedChild = activeIdx + 1 < layers.size && layers[activeIdx + 1].clipping
+        if (active.clipping || hasClippedChild) return
+
+        if (belowCache == null || belowCache!!.isRecycled || belowCache!!.width != canvasWidth || belowCache!!.height != canvasHeight) {
+            belowCache?.recycle()
+            belowCache = DrawingEngine.createEmptyBitmap(canvasWidth, canvasHeight)
+        } else {
+            belowCache!!.eraseColor(Color.TRANSPARENT)
+        }
+        if (aboveCache == null || aboveCache!!.isRecycled || aboveCache!!.width != canvasWidth || aboveCache!!.height != canvasHeight) {
+            aboveCache?.recycle()
+            aboveCache = DrawingEngine.createEmptyBitmap(canvasWidth, canvasHeight)
+        } else {
+            aboveCache!!.eraseColor(Color.TRANSPARENT)
+        }
+
+        val belowLayers = layers.subList(0, activeIdx)
+        val aboveLayers = if (activeIdx + 1 < layers.size) layers.subList(activeIdx + 1, layers.size) else emptyList()
+        if (belowLayers.isNotEmpty()) {
+            DrawingEngine.drawLayersWithClipping(Canvas(belowCache!!), belowLayers, canvasWidth, canvasHeight)
+        }
+        if (aboveLayers.isNotEmpty()) {
+            DrawingEngine.drawLayersWithClipping(Canvas(aboveCache!!), aboveLayers, canvasWidth, canvasHeight)
+        }
+        splitCacheReady = true
+    }
+
+    private fun computeCanvasMatrix() {
+        drawMatrix.reset()
+        if (width <= 0 || height <= 0 || canvasWidth <= 0 || canvasHeight <= 0) return
         val padding = 28f * resources.displayMetrics.density
-        val availW = max(64f, vw - padding * 2f)
-        val availH = max(64f, vh - padding * 2f)
-        val fitScale = min(availW / cw, availH / ch)
-        val totalScale = fitScale * localZoom
-
-        val scaledW = cw * totalScale
-        val scaledH = ch * totalScale
-        val left = (vw - scaledW) / 2f + localPanX
-        val top = (vh - scaledH) / 2f + localPanY
-
-        displayMatrix.reset()
-        displayMatrix.postScale(totalScale, totalScale)
-        displayMatrix.postTranslate(left, top)
-        displayMatrix.invert(inverseMatrix)
+        val availW = max(64f, width - padding * 2f)
+        val availH = max(64f, height - padding * 2f)
+        val fitScale = min(availW / canvasWidth.toFloat(), availH / canvasHeight.toFloat())
+        val finalScale = fitScale * zoomScale
+        val cx = width * 0.5f + panOffsetX
+        val cy = height * 0.5f + panOffsetY
+        drawMatrix.postTranslate(-canvasWidth * 0.5f, -canvasHeight * 0.5f)
+        drawMatrix.postScale(finalScale, finalScale)
+        drawMatrix.postTranslate(cx, cy)
+        drawMatrix.invert(inverseMatrix)
     }
 
-    private fun screenToCanvas(sx: Float, sy: Float): PointF {
-        computeDisplayMatrix()
-        val pts = floatArrayOf(sx, sy)
-        inverseMatrix.mapPoints(pts)
-        return PointF(pts[0], pts[1])
+    private fun viewToCanvas(vx: Float, vy: Float): PointF {
+        tempPoint[0] = vx
+        tempPoint[1] = vy
+        inverseMatrix.mapPoints(tempPoint)
+        return PointF(tempPoint[0], tempPoint[1])
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        bgWorkspacePaint.color = if (isDarkTheme) 0xFF120D18.toInt() else 0xFFEEE3EE.toInt()
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgWorkspacePaint)
+        if (canvasWidth <= 0 || canvasHeight <= 0) return
+        computeCanvasMatrix()
 
-        if (state.canvasWidth <= 0 || state.canvasHeight <= 0) return
-        computeDisplayMatrix()
-
-        val sheetRect = RectF(0f, 0f, state.canvasWidth.toFloat(), state.canvasHeight.toFloat())
-        val mappedRect = RectF()
-        displayMatrix.mapRect(mappedRect, sheetRect)
-
-        // Sombra suave sob a folha de desenho
-        val shadowOffset = 4f * resources.displayMetrics.density
-        canvas.drawRoundRect(
-            mappedRect.left + shadowOffset,
-            mappedRect.top + shadowOffset,
-            mappedRect.right + shadowOffset,
-            mappedRect.bottom + shadowOffset,
-            8f,
-            8f,
-            sheetShadowPaint
-        )
-
-        // Recorta na área do papel para renderizar fundo + camadas
         canvas.save()
-        canvas.clipRect(mappedRect)
+        canvas.concat(drawMatrix)
 
-        when (state.backgroundType) {
+        canvasRectF.set(0f, 0f, canvasWidth.toFloat(), canvasHeight.toFloat())
+        canvas.drawRect(8f, 10f, canvasWidth + 8f, canvasHeight + 10f, shadowPaint)
+
+        // Fundo (Transparente xadrez, Branco ou Colorido)
+        when (backgroundType) {
+            BackgroundType.TRANSPARENT -> canvas.drawRect(canvasRectF, checkerPaint)
             BackgroundType.WHITE -> {
-                solidBgPaint.color = Color.WHITE
-                canvas.drawRect(mappedRect, solidBgPaint)
+                bgFillPaint.color = Color.WHITE
+                canvas.drawRect(canvasRectF, bgFillPaint)
             }
             BackgroundType.COLOR -> {
-                solidBgPaint.color = state.backgroundColor
-                canvas.drawRect(mappedRect, solidBgPaint)
-            }
-            BackgroundType.TRANSPARENT -> {
-                drawCheckerboard(canvas, mappedRect)
+                bgFillPaint.color = backgroundColor
+                canvas.drawRect(canvasRectF, bgFillPaint)
             }
         }
 
-        // Desenha todas as camadas visíveis em ordem
-        canvas.save()
-        canvas.concat(displayMatrix)
-        val activeId = state.activeLayerId
-        for (layer in state.layers) {
-            if (!layer.visible || layer.opacity <= 0f || layer.bitmap.isRecycled) continue
-            layerPaint.alpha = (layer.opacity * 255f).roundToInt().coerceIn(0, 255)
-            canvas.drawBitmap(layer.bitmap, 0f, 0f, layerPaint)
+        // Camadas (caminho ultrarrápido com splitCache durante traços, ou pilha completa)
+        val activeLayer = layers.firstOrNull { it.id == activeLayerId }
+        val activeDraft = transformDraft
+        if ((isDrawingStroke || isStraightRulerPreview) && splitCacheReady && activeLayer != null) {
+            belowCache?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+            drawActiveLayerWithOverlay(canvas, activeLayer)
+            aboveCache?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        } else if (activeDraft != null && activeLayer != null) {
+            // Prévia ao vivo da ferramenta Transformar (mover/escalar/girar)
+            val previewLayers = layers.map { layer ->
+                if (layer.id == activeLayer.id) {
+                    layer.copy(bitmap = DrawingEngine.transformBitmap(layer.bitmap, activeDraft))
+                } else layer
+            }
+            DrawingEngine.drawLayersWithClipping(canvas, previewLayers, canvasWidth, canvasHeight)
+            previewLayers.firstOrNull { it.id == activeLayer.id }?.bitmap?.let {
+                if (it !== activeLayer.bitmap) it.recycle()
+            }
+            // Caixa pontilhada indicando modo Transformar
+            canvas.save()
+            canvas.translate(canvasWidth * 0.5f + activeDraft.offsetX, canvasHeight * 0.5f + activeDraft.offsetY)
+            canvas.rotate(activeDraft.rotationDeg)
+            canvas.scale(activeDraft.scale, activeDraft.scale)
+            canvas.drawRect(
+                -canvasWidth * 0.45f, -canvasHeight * 0.45f,
+                canvasWidth * 0.45f, canvasHeight * 0.45f,
+                transformBoxPaint
+            )
+            canvas.restore()
+        } else {
+            DrawingEngine.drawLayersWithClipping(canvas, layers, canvasWidth, canvasHeight)
+            if ((isDrawingStroke || isStraightRulerPreview) && activeLayer != null && !isDirectLayerStroke) {
+                drawOverlayPreviewSimple(canvas)
+            }
+        }
 
-            // Se houver traço temporário ativo nesta camada, desenha logo acima dela
-            if (isDrawingStroke && useStrokeOverlay && layer.id == activeId) {
-                val overlay = strokeOverlayBitmap
-                if (overlay != null && !overlay.isRecycled) {
-                    val effectiveAlpha = when (activeToolForStroke) {
-                        ToolType.MARKER -> (state.brushOpacity * 0.55f * layer.opacity * 255f)
-                        else -> (state.brushOpacity * layer.opacity * 255f)
-                    }
-                    overlayPaint.alpha = effectiveAlpha.roundToInt().coerceIn(1, 255)
-                    canvas.drawBitmap(overlay, 0f, 0f, overlayPaint)
+        // Prévia de forma manual (ToolType.SHAPE)
+        if (isDraggingShape && selectedTool == ToolType.SHAPE) {
+            DrawingEngine.drawShape(
+                canvas = canvas,
+                shapeType = selectedShape,
+                start = shapeStart,
+                end = shapeEnd,
+                color = selectedColor,
+                strokeWidth = brushSize,
+                opacity = brushOpacity,
+                filled = shapeFilled
+            )
+        }
+
+        // Prévia de Régua Reta
+        if (isStraightRulerPreview) {
+            val previewColor = if (selectedTool == ToolType.ERASER) Color.argb(180, 224, 76, 138) else selectedColor
+            DrawingEngine.drawShape(
+                canvas = canvas,
+                shapeType = ShapeType.LINE,
+                start = straightStart,
+                end = straightEnd,
+                color = previewColor,
+                strokeWidth = if (selectedTool == ToolType.ERASER) eraserSize else brushSize,
+                opacity = if (selectedTool == ToolType.ERASER) 0.55f else brushOpacity,
+                filled = false
+            )
+        }
+
+        // Overlay de seleção ativa (Varinha / Laço)
+        selectionOverlayBitmap?.let { selBmp ->
+            if (!selBmp.isRecycled) canvas.drawBitmap(selBmp, 0f, 0f, null)
+        }
+
+        // Polígono do Laço enquanto arrasta
+        if (isDraggingLasso && lassoPoints.size >= 2) {
+            val path = Path().apply {
+                moveTo(lassoPoints[0].x, lassoPoints[0].y)
+                for (i in 1 until lassoPoints.size) lineTo(lassoPoints[i].x, lassoPoints[i].y)
+            }
+            canvas.drawPath(path, lassoPaint)
+        }
+
+        // Guias de Simetria / Régua
+        drawSymmetryGuides(canvas)
+
+        canvas.drawRect(canvasRectF, borderPaint)
+        canvas.restore()
+    }
+
+    private fun drawActiveLayerWithOverlay(canvas: Canvas, activeLayer: LayerData) {
+        if (!activeLayer.visible || activeLayer.opacity <= 0f) return
+        val ov = strokeOverlay
+        val hasOverlay = !isDirectLayerStroke && ov != null && !ov.isRecycled
+
+        if (!hasOverlay) {
+            DrawingEngine.applyLayerBlendMode(layerPaint, activeLayer.blendMode)
+            layerPaint.alpha = (activeLayer.opacity * 255f).roundToInt().coerceIn(0, 255)
+            canvas.drawBitmap(activeLayer.bitmap, 0f, 0f, layerPaint)
+            return
+        }
+
+        val groupSave = canvas.saveLayer(canvasRectF, null)
+        layerPaint.xfermode = null
+        layerPaint.alpha = 255
+        canvas.drawBitmap(activeLayer.bitmap, 0f, 0f, layerPaint)
+
+        if (selectedTool == ToolType.ERASER) {
+            eraserPreviewPaint.alpha = (eraserOpacity * 255f).roundToInt().coerceIn(1, 255)
+            canvas.drawBitmap(ov!!, 0f, 0f, eraserPreviewPaint)
+        } else {
+            val ovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                alpha = (brushOpacity * 255f).roundToInt().coerceIn(1, 255)
+                if (activeLayer.alphaLock) {
+                    xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+                }
+            }
+            canvas.drawBitmap(ov!!, 0f, 0f, ovPaint)
+        }
+        canvas.restoreToCount(groupSave)
+    }
+
+    private fun drawOverlayPreviewSimple(canvas: Canvas) {
+        val ov = strokeOverlay ?: return
+        if (ov.isRecycled) return
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            alpha = ((if (selectedTool == ToolType.ERASER) 0.45f else brushOpacity) * 255f).roundToInt()
+        }
+        canvas.drawBitmap(ov, 0f, 0f, p)
+    }
+
+    private fun drawSymmetryGuides(canvas: Canvas) {
+        val w = canvasWidth.toFloat()
+        val h = canvasHeight.toFloat()
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        when (symmetryMode) {
+            SymmetryMode.NONE, SymmetryMode.STRAIGHT -> Unit
+            SymmetryMode.HORIZONTAL -> canvas.drawLine(cx, 0f, cx, h, guidePaint)
+            SymmetryMode.VERTICAL -> canvas.drawLine(0f, cy, w, cy, guidePaint)
+            SymmetryMode.QUAD -> {
+                canvas.drawLine(cx, 0f, cx, h, guidePaint)
+                canvas.drawLine(0f, cy, w, cy, guidePaint)
+            }
+            SymmetryMode.RADIAL_6, SymmetryMode.RADIAL_8 -> {
+                val count = if (symmetryMode == SymmetryMode.RADIAL_6) 6 else 8
+                val r = hypot(cx.toDouble(), cy.toDouble()).toFloat()
+                for (i in 0 until count) {
+                    val a = 2.0 * PI * i / count
+                    canvas.drawLine(cx, cy, cx + (cos(a) * r).toFloat(), cy + (sin(a) * r).toFloat(), guidePaint)
                 }
             }
         }
-
-        // Prévia ao vivo ao arrastar uma Forma
-        if (isDraggingShape && shapeStartCanvas != null && shapeEndCanvas != null) {
-            DrawingEngine.drawShape(
-                canvas = canvas,
-                shapeType = state.selectedShape,
-                start = shapeStartCanvas!!,
-                end = shapeEndCanvas!!,
-                color = state.selectedColor,
-                strokeWidth = state.brushSize,
-                opacity = state.brushOpacity,
-                filled = state.shapeFilled
-            )
-        }
-        canvas.restore()
-        canvas.restore()
-
-        // Borda fina ao redor do papel
-        sheetBorderPaint.color = if (isDarkTheme) 0xFF4F3E61.toInt() else 0xFFD9C3D8.toInt()
-        canvas.drawRect(mappedRect, sheetBorderPaint)
     }
 
-    private fun drawCheckerboard(canvas: Canvas, rect: RectF) {
-        val tile = (12f * resources.displayMetrics.density).coerceAtLeast(10f)
-        var y = rect.top
-        var row = 0
-        while (y < rect.bottom) {
-            var x = rect.left
-            var col = row % 2
-            while (x < rect.right) {
-                canvas.drawRect(
-                    x,
-                    y,
-                    min(x + tile, rect.right),
-                    min(y + tile, rect.bottom),
-                    if (col % 2 == 0) checkerLightPaint else checkerDarkPaint
-                )
-                x += tile
-                col++
-            }
-            y += tile
-            row++
-        }
-    }
-
-    // ==================== REJEIÇÃO DE PALMA & CANETA ====================
-
-    private fun isStylusPointer(event: MotionEvent, pointerIndex: Int): Boolean {
+    private fun isLikelyPalmTouch(event: MotionEvent, pointerIndex: Int): Boolean {
+        if (!palmRejection) return false
         val toolType = event.getToolType(pointerIndex)
-        return toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
+        if (toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER) return false
+        val sizeThreshold = 0.52f - (palmSensitivity * 0.30f)
+        val majorThreshold = 130f - (palmSensitivity * 75f)
+        return event.getSize(pointerIndex) > sizeThreshold || event.getTouchMajor(pointerIndex) > majorThreshold
     }
 
-    private fun isPalmContact(event: MotionEvent, pointerIndex: Int): Boolean {
-        if (!settings.palmRejection) return false
-        if (isStylusPointer(event, pointerIndex)) return false
-        val sensitivity = settings.palmSensitivity.coerceIn(0f, 1f)
-        val density = resources.displayMetrics.density
-        // Quanto maior a sensibilidade, menor o limiar de área aceito
-        val maxTouchMajorPx = (68f - sensitivity * 42f) * density // ~26dp (alta) até ~68dp (baixa)
-        val maxSizeNorm = 0.24f - sensitivity * 0.14f // ~0.10 (alta) até ~0.24 (baixa)
-
-        val touchMajor = event.getTouchMajor(pointerIndex)
-        val touchSize = event.getSize(pointerIndex)
-
-        if (touchMajor > 0f && touchMajor > maxTouchMajorPx) return true
-        if (touchSize > 0f && touchSize > maxSizeNorm) return true
-        return false
-    }
-
-    private fun isPointerAllowedForDrawing(event: MotionEvent, pointerIndex: Int): Boolean {
-        val toolType = event.getToolType(pointerIndex)
-        if (settings.stylusOnly) {
-            return toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
+    private fun isInputAllowedForDrawing(event: MotionEvent, pointerIndex: Int): Boolean {
+        val tt = event.getToolType(pointerIndex)
+        val isStylus = tt == MotionEvent.TOOL_TYPE_STYLUS || tt == MotionEvent.TOOL_TYPE_ERASER
+        return when (inputMode) {
+            InputMode.ALL -> true
+            InputMode.STYLUS_ONLY -> isStylus
+            InputMode.FINGER_ONLY -> !isStylus
         }
-        if (isPalmContact(event, pointerIndex)) return false
-        return true
     }
 
-    private fun extractPressure(event: MotionEvent, pointerIndex: Int): Float {
-        val p = event.getPressure(pointerIndex)
-        if (isStylusPointer(event, pointerIndex)) {
-            return p.coerceIn(0.15f, 1.3f)
-        }
-        // Alguns tablets/dedos retornam sempre 1.0 ou 0.0; mantém peso natural
-        return if (p > 0.01f && p < 0.99f) p.coerceIn(0.35f, 1.15f) else 0.85f
+    private fun isStylusEraser(event: MotionEvent, pointerIndex: Int): Boolean {
+        return event.getToolType(pointerIndex) == MotionEvent.TOOL_TYPE_ERASER
     }
-
-    // ==================== GESTOS & TOQUES ====================
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (canvasWidth <= 0 || canvasHeight <= 0) return false
+        computeCanvasMatrix()
+
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
-                val idx = event.actionIndex
-                if (!isPointerAllowedForDrawing(event, idx)) {
-                    // Ignora palma ou dedo no modo Só Caneta
+                if (selectedTool == ToolType.TRANSFORM) {
+                    isDraggingTransform = true
+                    isMultiTouchTransform = false
+                    transformLastX = event.x
+                    transformLastY = event.y
                     return true
                 }
-                startPrimaryAction(event, idx)
+
+                if (!isInputAllowedForDrawing(event, 0) || isLikelyPalmTouch(event, 0)) {
+                    return true
+                }
+
+                activePointerId = event.getPointerId(0)
+                val pt = viewToCanvas(event.x, event.y)
+                lastRawScreenX = event.x
+                lastRawScreenY = event.y
+
+                when (selectedTool) {
+                    ToolType.BUCKET -> onApplyBucket(pt.x, pt.y)
+                    ToolType.EYEDROPPER -> onApplyEyedropper(pt.x, pt.y)
+                    ToolType.TEXT -> onApplyText(pt.x, pt.y)
+                    ToolType.STICKER -> onApplySticker(pt.x, pt.y)
+                    ToolType.MAGIC_WAND -> onApplyMagicWand(pt.x, pt.y)
+                    ToolType.FRAME -> Unit
+                    ToolType.SHAPE -> {
+                        if (!onCheckCanDraw()) return true
+                        isDraggingShape = true
+                        shapeStart.set(pt.x, pt.y)
+                        shapeEnd.set(pt.x, pt.y)
+                        invalidate()
+                    }
+                    ToolType.LASSO -> {
+                        isDraggingLasso = true
+                        lassoPoints.clear()
+                        lassoPoints.add(pt)
+                        invalidate()
+                    }
+                    ToolType.BRUSH, ToolType.ERASER, ToolType.SMUDGE, ToolType.BLUR -> {
+                        if (!onCheckCanDraw()) return true
+                        val active = layers.firstOrNull { it.id == activeLayerId } ?: return true
+
+                        // Régua Reta para Pincel ou Borracha
+                        if (symmetryMode == SymmetryMode.STRAIGHT &&
+                            (selectedTool == ToolType.BRUSH || selectedTool == ToolType.ERASER)
+                        ) {
+                            isStraightRulerPreview = true
+                            straightStart.set(pt.x, pt.y)
+                            straightEnd.set(pt.x, pt.y)
+                            prepareSplitLayerCache()
+                            invalidate()
+                            return true
+                        }
+
+                        activeStrokeBackup?.recycle()
+                        activeStrokeBackup = active.bitmap.copy(Bitmap.Config.ARGB_8888, true)
+                        onRequestUndoSnapshot()
+
+                        isDrawingStroke = true
+                        isDirectLayerStroke = selectedTool == ToolType.SMUDGE || selectedTool == ToolType.BLUR
+                        strokeDownTime = System.currentTimeMillis()
+                        strokeSeed = (System.nanoTime() and 0x7FFFFFFF).toInt()
+                        prevPoint.set(pt.x, pt.y)
+                        lastMid.set(pt.x, pt.y)
+                        smoothPoint.set(pt.x, pt.y)
+                        snappedSmartShape = null
+                        smartPoints.clear()
+                        smartPoints.add(PointF(pt.x, pt.y))
+                        removeCallbacks(smartHoldRunnable)
+
+                        prepareSplitLayerCache()
+
+                        val pressure = event.pressure.coerceIn(0.25f, 1.0f)
+                        if (isDirectLayerStroke) {
+                            if (selectedTool == ToolType.BLUR) {
+                                DrawingEngine.blurBrushPoint(
+                                    targetBitmap = active.bitmap,
+                                    pt = pt,
+                                    brushSize = brushSize,
+                                    strength = brushOpacity,
+                                    alphaLock = active.alphaLock,
+                                    selectionMask = selectionMask
+                                )
+                            }
+                        } else {
+                            val ovCanvas = ensureStrokeOverlay()
+                            val useEraser = selectedTool == ToolType.ERASER || isStylusEraser(event, 0)
+                            if (useEraser) {
+                                DrawingEngine.drawEraserSegmentWithSymmetry(
+                                    canvas = ovCanvas,
+                                    eraserStyle = eraserStyle,
+                                    from = pt,
+                                    control = pt,
+                                    to = PointF(pt.x + 0.1f, pt.y + 0.1f),
+                                    baseSize = eraserSize,
+                                    symmetry = symmetryMode,
+                                    canvasWidth = canvasWidth,
+                                    canvasHeight = canvasHeight
+                                )
+                            } else {
+                                DrawingEngine.drawBrushSegmentWithSymmetry(
+                                    canvas = ovCanvas,
+                                    brush = selectedBrush,
+                                    from = pt,
+                                    control = pt,
+                                    to = PointF(pt.x + 0.1f, pt.y + 0.1f),
+                                    color = selectedColor,
+                                    baseSize = brushSize,
+                                    opacity = 1f,
+                                    pressure = pressure,
+                                    strokeSeed = strokeSeed,
+                                    symmetry = symmetryMode,
+                                    canvasWidth = canvasWidth,
+                                    canvasHeight = canvasHeight
+                                )
+                            }
+                        }
+                        invalidate()
+                    }
+                    ToolType.TRANSFORM -> Unit
+                }
                 return true
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // Regra crítica de rejeição de palma:
-                // Se já estamos pintando um traço com dedo/caneta, IGNORA qualquer toque secundário
-                // (ex: palma encostando na tela durante o desenho) e NUNCA move a página!
-                if (isDrawingStroke || isDraggingShape) {
-                    if (settings.palmRejection || state.isZoomLocked || settings.lockZoomWhilePainting) {
-                        return true
-                    }
+                removeCallbacks(smartHoldRunnable)
+                if (selectedTool == ToolType.TRANSFORM && event.pointerCount >= 2) {
+                    isMultiTouchTransform = true
+                    isDraggingTransform = false
+                    transformPrevDist = pointerDistance(event)
+                    transformPrevAngle = pointerAngle(event)
+                    return true
                 }
 
-                // Se zoom estiver travado, ignora gesto de 2 dedos
-                if (state.isZoomLocked) return true
+                // Se 2º dedo encostou logo no início (<150ms), cancela o pingo acidental e ativa zoom/pan
+                if (isDrawingStroke && System.currentTimeMillis() - strokeDownTime < 150L) {
+                    cancelActiveStroke()
+                }
+                if (isDraggingShape) isDraggingShape = false
+                if (isStraightRulerPreview) isStraightRulerPreview = false
+                if (isDraggingLasso) { isDraggingLasso = false; lassoPoints.clear() }
 
-                // Inicia pinça de 2 dedos (somente se não estamos no meio de um traço ativo)
-                if (event.pointerCount == 2 && !isDrawingStroke && !isDraggingShape) {
-                    beginTwoFingerGesture(event)
+                if (!isZoomLocked && event.pointerCount >= 2) {
+                    isPinchingCanvas = true
+                    prevPinchDist = pointerDistance(event)
+                    prevPinchMidX = (event.getX(0) + event.getX(1)) * 0.5f
+                    prevPinchMidY = (event.getY(0) + event.getY(1)) * 0.5f
                 }
                 return true
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (isTwoFingerGesturing) {
-                    if (!state.isZoomLocked && event.pointerCount >= 2) {
-                        updateTwoFingerGesture(event)
+                if (selectedTool == ToolType.TRANSFORM) {
+                    if (isMultiTouchTransform && event.pointerCount >= 2) {
+                        val dist = pointerDistance(event)
+                        val angle = pointerAngle(event)
+                        if (transformPrevDist > 12f && dist > 12f) {
+                            val scaleFactor = dist / transformPrevDist
+                            val angleDelta = ((angle - transformPrevAngle) * 180.0 / PI).toFloat()
+                            onUpdateTransformDraft { d ->
+                                d.copy(
+                                    scale = (d.scale * scaleFactor).coerceIn(0.15f, 5f),
+                                    rotationDeg = d.rotationDeg + angleDelta
+                                )
+                            }
+                            transformPrevDist = dist
+                            transformPrevAngle = angle
+                        }
+                    } else if (isDraggingTransform) {
+                        val p0 = viewToCanvas(transformLastX, transformLastY)
+                        val p1 = viewToCanvas(event.x, event.y)
+                        onUpdateTransformDraft { d ->
+                            d.copy(offsetX = d.offsetX + (p1.x - p0.x), offsetY = d.offsetY + (p1.y - p0.y))
+                        }
+                        transformLastX = event.x
+                        transformLastY = event.y
                     }
                     return true
                 }
 
-                val activeIdx = event.findPointerIndex(activeStrokePointerId)
-                if (activeIdx < 0) return true
+                if (isPinchingCanvas && event.pointerCount >= 2 && !isZoomLocked) {
+                    val dist = pointerDistance(event)
+                    val midX = (event.getX(0) + event.getX(1)) * 0.5f
+                    val midY = (event.getY(0) + event.getY(1)) * 0.5f
+                    if (prevPinchDist > 10f && dist > 10f) {
+                        val factor = dist / prevPinchDist
+                        val nextScale = (zoomScale * factor).coerceIn(0.25f, 8f)
+                        val nextPanX = panOffsetX + (midX - prevPinchMidX)
+                        val nextPanY = panOffsetY + (midY - prevPinchMidY)
+                        zoomScale = nextScale
+                        panOffsetX = nextPanX
+                        panOffsetY = nextPanY
+                        onZoomPanChanged(nextScale, nextPanX, nextPanY)
+                        prevPinchDist = dist
+                        prevPinchMidX = midX
+                        prevPinchMidY = midY
+                        invalidate()
+                    }
+                    return true
+                }
 
-                // Se a área do toque expandir abruptamente para palma (sem ser caneta), cancela/ignora movimento
-                if (isPalmContact(event, activeIdx)) return true
+                val idx = event.findPointerIndex(activePointerId)
+                if (idx < 0) return true
+                if (isLikelyPalmTouch(event, idx)) return true
+
+                val rawPt = viewToCanvas(event.getX(idx), event.getY(idx))
 
                 if (isDraggingShape) {
-                    shapeEndCanvas = screenToCanvas(event.getX(activeIdx), event.getY(activeIdx))
+                    shapeEnd.set(rawPt.x, rawPt.y)
                     invalidate()
                     return true
                 }
-
-                if (isDrawingStroke) {
-                    processStrokeMove(event, activeIdx)
+                if (isStraightRulerPreview) {
+                    straightEnd.set(rawPt.x, rawPt.y)
+                    invalidate()
                     return true
                 }
+                if (isDraggingLasso) {
+                    val last = lassoPoints.lastOrNull()
+                    if (last == null || hypot((rawPt.x - last.x).toDouble(), (rawPt.y - last.y).toDouble()) > 6.0) {
+                        lassoPoints.add(rawPt)
+                        invalidate()
+                    }
+                    return true
+                }
+                if (!isDrawingStroke) return true
+
+                // Se já encaixou numa Forma Inteligente, permite ajustar ponta final da linha ou mantém estável
+                if (snappedSmartShape != null) {
+                    if (snappedSmartShape!!.kind == SmartShapeDetector.DetectedKind.LINE) {
+                        val updated = snappedSmartShape!!.copy(end = PointF(rawPt.x, rawPt.y))
+                        snappedSmartShape = updated
+                        val ovCanvas = ensureStrokeOverlay()
+                        SmartShapeDetector.renderDetectedShape(
+                            canvas = ovCanvas,
+                            shape = updated,
+                            brush = selectedBrush,
+                            color = selectedColor,
+                            brushSize = brushSize,
+                            symmetry = symmetryMode,
+                            canvasWidth = canvasWidth,
+                            canvasHeight = canvasHeight
+                        )
+                        invalidate()
+                    }
+                    return true
+                }
+
+                val active = layers.firstOrNull { it.id == activeLayerId } ?: return true
+
+                // Processa pontos históricos com suavização do Estabilizador (0..10)
+                val alpha = 1f - (stabilizerLevel.coerceIn(0, 10) * 0.082f)
+                val histCount = event.historySize
+                for (h in 0 until histCount) {
+                    val hp = viewToCanvas(event.getHistoricalX(idx, h), event.getHistoricalY(idx, h))
+                    val pr = event.getHistoricalPressure(idx, h).coerceIn(0.25f, 1.0f)
+                    advanceStrokeTo(active, hp, pr, alpha, isStylusEraser(event, idx))
+                }
+                advanceStrokeTo(active, rawPt, event.pressure.coerceIn(0.25f, 1.0f), alpha, isStylusEraser(event, idx))
+
+                // Verifica se a ponta parou para acionar Forma Inteligente (segurar ~440ms)
+                if (smartShapesEnabled && selectedTool == ToolType.BRUSH && !isStylusEraser(event, idx)) {
+                    val movePx = hypot((event.getX(idx) - lastRawScreenX).toDouble(), (event.getY(idx) - lastRawScreenY).toDouble())
+                    if (movePx > 9.0) {
+                        lastRawScreenX = event.getX(idx)
+                        lastRawScreenY = event.getY(idx)
+                        removeCallbacks(smartHoldRunnable)
+                        postDelayed(smartHoldRunnable, 440L)
+                    }
+                }
+                invalidate()
                 return true
             }
 
             MotionEvent.ACTION_POINTER_UP -> {
-                val pointerId = event.getPointerId(event.actionIndex)
-                if (isTwoFingerGesturing) {
-                    if (event.pointerCount <= 2) {
-                        isTwoFingerGesturing = false
-                        onZoomPanChanged(localZoom, localPanX, localPanY)
-                    }
-                    return true
+                if (isMultiTouchTransform && event.pointerCount <= 2) {
+                    isMultiTouchTransform = false
                 }
-                if (pointerId == activeStrokePointerId) {
-                    finishPrimaryAction()
+                if (isPinchingCanvas && event.pointerCount <= 2) {
+                    isPinchingCanvas = false
                 }
                 return true
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (isTwoFingerGesturing) {
-                    isTwoFingerGesturing = false
-                    onZoomPanChanged(localZoom, localPanX, localPanY)
-                    return true
+                removeCallbacks(smartHoldRunnable)
+                isDraggingTransform = false
+                isMultiTouchTransform = false
+                isPinchingCanvas = false
+
+                if (isDraggingShape) {
+                    isDraggingShape = false
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        onApplyShape(PointF(shapeStart.x, shapeStart.y), PointF(shapeEnd.x, shapeEnd.y))
+                    }
+                    invalidate()
                 }
-                finishPrimaryAction()
+                if (isStraightRulerPreview) {
+                    isStraightRulerPreview = false
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        commitStraightRulerStroke()
+                    }
+                    invalidate()
+                }
+                if (isDraggingLasso) {
+                    isDraggingLasso = false
+                    if (event.actionMasked == MotionEvent.ACTION_UP && lassoPoints.size >= 3) {
+                        onLassoCompleted(lassoPoints.toList())
+                    }
+                    lassoPoints.clear()
+                    invalidate()
+                }
+                if (isDrawingStroke) {
+                    val cancelled = event.actionMasked == MotionEvent.ACTION_CANCEL
+                    if (cancelled) {
+                        cancelActiveStroke()
+                    } else {
+                        finishActiveStroke()
+                    }
+                }
+                activePointerId = MotionEvent.INVALID_POINTER_ID
+                splitCacheReady = false
                 return true
             }
         }
         return super.onTouchEvent(event)
     }
 
-    private fun beginTwoFingerGesture(event: MotionEvent) {
-        isTwoFingerGesturing = true
-        val x0 = event.getX(0)
-        val y0 = event.getY(0)
-        val x1 = event.getX(1)
-        val y1 = event.getY(1)
-        prevSpan = hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat().coerceAtLeast(10f)
-        prevMidX = (x0 + x1) / 2f
-        prevMidY = (y0 + y1) / 2f
-    }
+    private fun advanceStrokeTo(
+        active: LayerData,
+        rawTarget: PointF,
+        pressure: Float,
+        smoothAlpha: Float,
+        stylusEraser: Boolean
+    ) {
+        smoothPoint.x += (rawTarget.x - smoothPoint.x) * smoothAlpha
+        smoothPoint.y += (rawTarget.y - smoothPoint.y) * smoothAlpha
 
-    private fun updateTwoFingerGesture(event: MotionEvent) {
-        val x0 = event.getX(0)
-        val y0 = event.getY(0)
-        val x1 = event.getX(1)
-        val y1 = event.getY(1)
-        val currSpan = hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat().coerceAtLeast(10f)
-        val currMidX = (x0 + x1) / 2f
-        val currMidY = (y0 + y1) / 2f
+        val dx = smoothPoint.x - prevPoint.x
+        val dy = smoothPoint.y - prevPoint.y
+        if (dx * dx + dy * dy < 1.2f) return
 
-        val factor = currSpan / prevSpan
-        val newZoom = (localZoom * factor).coerceIn(0.25f, 8f)
-        val actualFactor = newZoom / localZoom
+        val mid = PointF((prevPoint.x + smoothPoint.x) * 0.5f, (prevPoint.y + smoothPoint.y) * 0.5f)
+        strokeSeed += 17
 
-        // Mantém o ponto focal entre os 2 dedos estável durante a pinça
-        val cx = width / 2f
-        val cy = height / 2f
-        val dx = currMidX - prevMidX
-        val dy = currMidY - prevMidY
-        localPanX = (localPanX - (prevMidX - cx)) * actualFactor + (prevMidX - cx) + dx
-        localPanY = (localPanY - (prevMidY - cy)) * actualFactor + (prevMidY - cy) + dy
-        localZoom = newZoom
-
-        prevSpan = currSpan
-        prevMidX = currMidX
-        prevMidY = currMidY
-        invalidate()
-    }
-
-    private fun startPrimaryAction(event: MotionEvent, pointerIndex: Int) {
-        val canvasPt = screenToCanvas(event.getX(pointerIndex), event.getY(pointerIndex))
-        val isEraserTip = event.getToolType(pointerIndex) == MotionEvent.TOOL_TYPE_ERASER
-        val effectiveTool = if (isEraserTip) ToolType.ERASER else state.selectedTool
-
-        // Ferramenta Conta-gotas não precisa de camada destravada
-        if (effectiveTool == ToolType.EYEDROPPER) {
-            onEyedropperTap(canvasPt.x, canvasPt.y)
-            return
+        if (smartPoints.size < 420) {
+            val lastSmart = smartPoints.lastOrNull()
+            if (lastSmart == null || hypot((smoothPoint.x - lastSmart.x).toDouble(), (smoothPoint.y - lastSmart.y).toDouble()) > 4.0) {
+                smartPoints.add(PointF(smoothPoint.x, smoothPoint.y))
+            }
         }
 
-        val activeLayer = state.layers.firstOrNull { it.id == state.activeLayerId } ?: return
-        if (activeLayer.locked) {
-            onLayerBlocked("Camada \"${activeLayer.name}\" está travada.")
-            return
-        }
-        if (!activeLayer.visible) {
-            onLayerBlocked("Camada \"${activeLayer.name}\" está oculta.")
-            return
-        }
-
-        when (effectiveTool) {
-            ToolType.BUCKET -> {
-                onBucketTap(canvasPt.x, canvasPt.y)
-                return
+        if (isDirectLayerStroke) {
+            when (selectedTool) {
+                ToolType.SMUDGE -> DrawingEngine.smudgeSegment(
+                    targetBitmap = active.bitmap,
+                    from = prevPoint,
+                    to = smoothPoint,
+                    brushSize = brushSize,
+                    strength = brushOpacity,
+                    alphaLock = active.alphaLock,
+                    selectionMask = selectionMask
+                )
+                ToolType.BLUR -> DrawingEngine.blurBrushPoint(
+                    targetBitmap = active.bitmap,
+                    pt = smoothPoint,
+                    brushSize = brushSize,
+                    strength = brushOpacity,
+                    alphaLock = active.alphaLock,
+                    selectionMask = selectionMask
+                )
+                else -> Unit
             }
-            ToolType.TEXT -> {
-                onTextTap(canvasPt.x, canvasPt.y)
-                return
-            }
-            ToolType.STICKER -> {
-                onStickerTap(canvasPt.x, canvasPt.y)
-                return
-            }
-            ToolType.SHAPE -> {
-                activeStrokePointerId = event.getPointerId(pointerIndex)
-                isDraggingShape = true
-                shapeStartCanvas = canvasPt
-                shapeEndCanvas = canvasPt
-                invalidate()
-                return
-            }
-            else -> Unit
-        }
-
-        // Ferramentas de traço contínuo (Caneta, Lápis, Pincel, Marcador, Aerógrafo, Borracha)
-        onPushUndo()
-        activeStrokePointerId = event.getPointerId(pointerIndex)
-        activeToolForStroke = effectiveTool
-        isDrawingStroke = true
-        lastRawPoint = canvasPt
-        lastMidPoint = canvasPt
-        strokeSeed = System.nanoTime().toInt()
-
-        // Usa overlay para traços translúcidos/suaves (evita manchas escuras sobrepostas no mesmo traço)
-        useStrokeOverlay = effectiveTool == ToolType.MARKER ||
-            effectiveTool == ToolType.SOFT_BRUSH ||
-            (effectiveTool == ToolType.PEN && state.brushOpacity < 0.99f)
-
-        val targetCanvas = if (useStrokeOverlay) {
-            ensureStrokeOverlay()?.also { strokeOverlayBitmap?.eraseColor(Color.TRANSPARENT) }
         } else {
-            Canvas(activeLayer.bitmap)
-        } ?: return
+            val ovCanvas = strokeOverlayCanvas ?: return
+            if (selectedTool == ToolType.ERASER || stylusEraser) {
+                DrawingEngine.drawEraserSegmentWithSymmetry(
+                    canvas = ovCanvas,
+                    eraserStyle = eraserStyle,
+                    from = lastMid,
+                    control = prevPoint,
+                    to = mid,
+                    baseSize = eraserSize,
+                    symmetry = symmetryMode,
+                    canvasWidth = canvasWidth,
+                    canvasHeight = canvasHeight
+                )
+            } else {
+                DrawingEngine.drawBrushSegmentWithSymmetry(
+                    canvas = ovCanvas,
+                    brush = selectedBrush,
+                    from = lastMid,
+                    control = prevPoint,
+                    to = mid,
+                    color = selectedColor,
+                    baseSize = brushSize,
+                    opacity = 1f,
+                    pressure = pressure,
+                    strokeSeed = strokeSeed,
+                    symmetry = symmetryMode,
+                    canvasWidth = canvasWidth,
+                    canvasHeight = canvasHeight
+                )
+            }
+        }
 
-        val pressure = extractPressure(event, pointerIndex)
-        DrawingEngine.drawDot(
-            canvas = targetCanvas,
-            tool = effectiveTool,
-            point = canvasPt,
-            color = state.selectedColor,
-            baseSize = state.brushSize,
-            opacity = state.brushOpacity,
-            pressure = pressure,
-            strokeSeed = strokeSeed
+        prevPoint.set(smoothPoint.x, smoothPoint.y)
+        lastMid.set(mid.x, mid.y)
+    }
+
+    private fun trySnapSmartShape() {
+        if (!isDrawingStroke || !smartShapesEnabled || selectedTool != ToolType.BRUSH) return
+        val detected = SmartShapeDetector.analyze(smartPoints) ?: return
+        snappedSmartShape = detected
+        val ovCanvas = ensureStrokeOverlay()
+        SmartShapeDetector.renderDetectedShape(
+            canvas = ovCanvas,
+            shape = detected,
+            brush = selectedBrush,
+            color = selectedColor,
+            brushSize = brushSize,
+            symmetry = symmetryMode,
+            canvasWidth = canvasWidth,
+            canvasHeight = canvasHeight
         )
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        onSmartShapeSnapped("Forma inteligente: ${detected.kind.label}!")
         invalidate()
     }
 
-    private fun processStrokeMove(event: MotionEvent, pointerIndex: Int) {
-        val activeLayer = state.layers.firstOrNull { it.id == state.activeLayerId } ?: return
-        val targetCanvas = if (useStrokeOverlay) {
-            strokeOverlayCanvas ?: return
+    private fun commitStraightRulerStroke() {
+        val active = layers.firstOrNull { it.id == activeLayerId } ?: return
+        onRequestUndoSnapshot()
+        val ovCanvas = ensureStrokeOverlay()
+        val isEraser = selectedTool == ToolType.ERASER
+        val mid = PointF((straightStart.x + straightEnd.x) * 0.5f, (straightStart.y + straightEnd.y) * 0.5f)
+        if (isEraser) {
+            DrawingEngine.drawEraserSegmentWithSymmetry(
+                canvas = ovCanvas,
+                eraserStyle = eraserStyle,
+                from = straightStart,
+                control = mid,
+                to = straightEnd,
+                baseSize = eraserSize,
+                symmetry = SymmetryMode.NONE,
+                canvasWidth = canvasWidth,
+                canvasHeight = canvasHeight
+            )
         } else {
-            Canvas(activeLayer.bitmap)
+            DrawingEngine.drawBrushSegmentWithSymmetry(
+                canvas = ovCanvas,
+                brush = selectedBrush,
+                from = straightStart,
+                control = mid,
+                to = straightEnd,
+                color = selectedColor,
+                baseSize = brushSize,
+                opacity = 1f,
+                pressure = 0.85f,
+                strokeSeed = (System.nanoTime() and 0xFFFF).toInt(),
+                symmetry = SymmetryMode.NONE,
+                canvasWidth = canvasWidth,
+                canvasHeight = canvasHeight
+            )
         }
+        DrawingEngine.commitOverlayToLayer(
+            layerBitmap = active.bitmap,
+            overlayBitmap = strokeOverlay!!,
+            opacity = if (isEraser) eraserOpacity else brushOpacity,
+            alphaLock = active.alphaLock,
+            selectionMask = selectionMask,
+            isEraser = isEraser
+        )
+        strokeOverlay?.eraseColor(Color.TRANSPARENT)
+        onStrokeCompleted()
+    }
 
-        // Processa pontos históricos do hardware (120Hz/240Hz em tablets como Redmi Pad 2)
-        val historySize = event.historySize
-        for (h in 0 until historySize) {
-            val pt = screenToCanvas(event.getHistoricalX(pointerIndex, h), event.getHistoricalY(pointerIndex, h))
-            val histPressure = event.getHistoricalPressure(pointerIndex, h).let { p ->
-                if (isStylusPointer(event, pointerIndex)) p.coerceIn(0.15f, 1.3f)
-                else if (p > 0.01f && p < 0.99f) p.coerceIn(0.35f, 1.15f)
-                else 0.85f
-            }
-            appendQuadPoint(targetCanvas, pt, histPressure)
+    private fun finishActiveStroke() {
+        isDrawingStroke = false
+        val active = layers.firstOrNull { it.id == activeLayerId }
+        if (active != null && !isDirectLayerStroke && strokeOverlay != null) {
+            val isEraser = selectedTool == ToolType.ERASER
+            DrawingEngine.commitOverlayToLayer(
+                layerBitmap = active.bitmap,
+                overlayBitmap = strokeOverlay!!,
+                opacity = if (isEraser) eraserOpacity else brushOpacity,
+                alphaLock = active.alphaLock,
+                selectionMask = selectionMask,
+                isEraser = isEraser
+            )
+            strokeOverlay?.eraseColor(Color.TRANSPARENT)
         }
-
-        val currentPt = screenToCanvas(event.getX(pointerIndex), event.getY(pointerIndex))
-        val pressure = extractPressure(event, pointerIndex)
-        appendQuadPoint(targetCanvas, currentPt, pressure)
+        activeStrokeBackup?.recycle()
+        activeStrokeBackup = null
+        snappedSmartShape = null
+        smartPoints.clear()
+        onStrokeCompleted()
         invalidate()
     }
 
-    private fun appendQuadPoint(canvas: Canvas, nextRaw: PointF, pressure: Float) {
-        val prevRaw = lastRawPoint ?: nextRaw
-        val prevMid = lastMidPoint ?: prevRaw
-        val dist = hypot((nextRaw.x - prevRaw.x).toDouble(), (nextRaw.y - prevRaw.y).toDouble()).toFloat()
-        if (dist < 0.8f) return
-
-        val currMid = PointF((prevRaw.x + nextRaw.x) / 2f, (prevRaw.y + nextRaw.y) / 2f)
-        DrawingEngine.drawStrokeSegment(
-            canvas = canvas,
-            tool = activeToolForStroke,
-            from = prevMid,
-            control = prevRaw,
-            to = currMid,
-            color = state.selectedColor,
-            baseSize = state.brushSize,
-            opacity = state.brushOpacity,
-            pressure = pressure,
-            strokeSeed = strokeSeed
-        )
-        lastRawPoint = nextRaw
-        lastMidPoint = currMid
+    private fun cancelActiveStroke() {
+        isDrawingStroke = false
+        val backup = activeStrokeBackup
+        val active = layers.firstOrNull { it.id == activeLayerId }
+        if (backup != null && active != null && !backup.isRecycled && !active.bitmap.isRecycled) {
+            active.bitmap.eraseColor(Color.TRANSPARENT)
+            Canvas(active.bitmap).drawBitmap(backup, 0f, 0f, null)
+        }
+        backup?.recycle()
+        activeStrokeBackup = null
+        strokeOverlay?.eraseColor(Color.TRANSPARENT)
+        snappedSmartShape = null
+        smartPoints.clear()
+        invalidate()
     }
 
-    private fun finishPrimaryAction() {
-        if (isDraggingShape) {
-            val s = shapeStartCanvas
-            val e = shapeEndCanvas
-            isDraggingShape = false
-            shapeStartCanvas = null
-            shapeEndCanvas = null
-            activeStrokePointerId = MotionEvent.INVALID_POINTER_ID
-            if (s != null && e != null) {
-                onShapeCommitted(s, e)
-            }
-            invalidate()
-            return
-        }
+    private fun pointerDistance(event: MotionEvent): Float {
+        val dx = event.getX(0) - event.getX(1)
+        val dy = event.getY(0) - event.getY(1)
+        return hypot(dx.toDouble(), dy.toDouble()).toFloat()
+    }
 
-        if (isDrawingStroke) {
-            if (useStrokeOverlay) {
-                val activeLayer = state.layers.firstOrNull { it.id == state.activeLayerId }
-                val overlay = strokeOverlayBitmap
-                if (activeLayer != null && overlay != null && !overlay.isRecycled) {
-                    val commitCanvas = Canvas(activeLayer.bitmap)
-                    val commitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        val effectiveAlpha = when (activeToolForStroke) {
-                            ToolType.MARKER -> state.brushOpacity * 0.55f * 255f
-                            else -> state.brushOpacity * 255f
-                        }
-                        alpha = effectiveAlpha.roundToInt().coerceIn(1, 255)
-                    }
-                    commitCanvas.drawBitmap(overlay, 0f, 0f, commitPaint)
-                    overlay.eraseColor(Color.TRANSPARENT)
-                }
-            }
-            isDrawingStroke = false
-            useStrokeOverlay = false
-            activeStrokePointerId = MotionEvent.INVALID_POINTER_ID
-            lastRawPoint = null
-            lastMidPoint = null
-            onStrokeCommitted()
-            invalidate()
-        }
+    private fun pointerAngle(event: MotionEvent): Float {
+        return atan2((event.getY(1) - event.getY(0)).toDouble(), (event.getX(1) - event.getX(0)).toDouble()).toFloat()
     }
 }

@@ -5,55 +5,49 @@ import android.util.Base64
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,14 +69,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.BackgroundType
-import com.example.model.CanvasPreset
 import com.example.model.LocalProjectMeta
 import com.example.model.SyncStatus
 import com.example.model.ThemeMode
@@ -92,7 +84,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     projects: List<LocalProjectMeta>,
@@ -101,10 +92,11 @@ fun HomeScreen(
     themeMode: ThemeMode,
     isDarkTheme: Boolean,
     isSigningIn: Boolean,
-    onCreateProject: (String, CanvasPreset, BackgroundType, Int) -> Unit,
+    onCreateProject: (name: String, width: Int, height: Int, bgType: BackgroundType, bgColor: Int) -> Unit,
     onContinueLast: () -> Unit,
     onOpenProject: (String) -> Unit,
     onRenameProject: (String, String) -> Unit,
+    onDuplicateProject: (String) -> Unit,
     onDeleteProject: (String) -> Unit,
     onImportFromGallery: () -> Unit,
     onImportFromCamera: () -> Unit,
@@ -115,57 +107,62 @@ fun HomeScreen(
     onSyncNow: () -> Unit
 ) {
     var showNewDialog by remember { mutableStateOf(false) }
-    var showImportDialog by remember { mutableStateOf(false) }
-    var renamingProject by remember { mutableStateOf<LocalProjectMeta?>(null) }
-    var renameInput by remember { mutableStateOf("") }
-    var deletingProject by remember { mutableStateOf<LocalProjectMeta?>(null) }
-
-    val dateFormatter = remember { SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()) }
+    var renamingMeta by remember { mutableStateOf<LocalProjectMeta?>(null) }
+    var deletingMeta by remember { mutableStateOf<LocalProjectMeta?>(null) }
 
     Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 190.dp),
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showNewDialog = true },
+                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                text = { Text("Nova tela", fontWeight = FontWeight.ExtraBold) },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.testTag("home_fab_new_canvas")
+            )
+        }
+    ) { innerPadding ->
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(innerPadding)
         ) {
-            // 1. Cabeçalho Hero fofo em gradiente Rosa / Lilás / Menta
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                val heroGradient = if (isDarkTheme) {
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF431F3D),
-                            Color(0xFF332357),
-                            Color(0xFF17443D)
-                        )
-                    )
-                } else {
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFFFFD6E8),
-                            Color(0xFFEBDFFF),
-                            Color(0xFFCEF8EC)
-                        )
-                    )
-                }
+            val columns = when {
+                maxWidth >= 960.dp -> 4
+                maxWidth >= 640.dp -> 3
+                else -> 2
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Cabeçalho fofo Nyart — Minha Galeria
                 Surface(
                     shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    shadowElevation = 2.dp
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(heroGradient)
-                            .padding(20.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.62f),
+                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.52f)
+                                    )
+                                )
+                            )
+                            .padding(18.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -176,185 +173,210 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Surface(
-                                        shape = RoundedCornerShape(18.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                                        shadowElevation = 3.dp
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(50.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier.size(52.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Palette,
-                                                contentDescription = "Logo Nyart",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(30.dp)
-                                            )
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
                                         }
                                     }
                                     Column {
                                         Text(
-                                            text = "Nyart",
-                                            style = MaterialTheme.typography.displaySmall,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            text = "Nyart — Minha Galeria",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            fontWeight = FontWeight.ExtraBold
                                         )
                                         Text(
-                                            text = "Seu ateliê fofo de pintura com camadas",
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            text = "Estúdio de desenho e pintura offline • v2.0.0",
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
 
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    IconButton(
-                                        onClick = onToggleTheme,
-                                        modifier = Modifier.testTag("home_theme_toggle_btn")
-                                    ) {
+                                    IconButton(onClick = onToggleTheme, modifier = Modifier.testTag("home_toggle_theme")) {
                                         Icon(
-                                            imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                                            contentDescription = "Alternar tema claro/escuro"
+                                            if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                            contentDescription = "Alternar modo claro e escuro"
                                         )
                                     }
-                                    IconButton(
-                                        onClick = onOpenSettings,
-                                        modifier = Modifier.testTag("home_settings_btn")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Settings,
-                                            contentDescription = "Configurações"
-                                        )
+                                    IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("home_settings_button")) {
+                                        Icon(Icons.Rounded.Settings, contentDescription = "Configurações")
                                     }
                                 }
                             }
 
-                            // 4 ações principais (Novo projeto, Continuar, Abrir salvo, Importar imagem)
-                            FlowRow(
+                            // Botões principais de ação rápida
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                QuickActionPill(
-                                    label = "Novo projeto",
-                                    icon = Icons.Default.Add,
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    testTag = "home_new_project_btn",
-                                    onClick = { showNewDialog = true }
-                                )
-                                QuickActionPill(
-                                    label = "Continuar",
-                                    icon = Icons.Default.PlayArrow,
-                                    containerColor = MaterialTheme.colorScheme.secondary,
-                                    contentColor = MaterialTheme.colorScheme.onSecondary,
-                                    enabled = hasContinuable,
-                                    testTag = "home_continue_btn",
-                                    onClick = onContinueLast
-                                )
-                                QuickActionPill(
-                                    label = "Importar imagem",
-                                    icon = Icons.Default.Image,
-                                    containerColor = MaterialTheme.colorScheme.tertiary,
-                                    contentColor = MaterialTheme.colorScheme.onTertiary,
-                                    testTag = "home_import_image_btn",
-                                    onClick = { showImportDialog = true }
-                                )
+                                Button(
+                                    onClick = { showNewDialog = true },
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.weight(1f).height(50.dp).testTag("home_new_project_button")
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Nova tela", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                if (hasContinuable) {
+                                    FilledTonalButton(
+                                        onClick = onContinueLast,
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier.weight(1f).height(50.dp).testTag("home_continue_button")
+                                    ) {
+                                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Continuar", fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onImportFromGallery,
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("home_import_gallery_button")
+                                ) {
+                                    Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Importar foto / linha", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                OutlinedButton(
+                                    onClick = onImportFromCamera,
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("home_import_camera_button")
+                                ) {
+                                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Fotografar desenho", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // 2. Cartão de Nuvem Gratuita (Login Google Opcional + Fila Offline)
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                CloudSyncBanner(
-                    cloudState = cloudState,
-                    isSigningIn = isSigningIn,
-                    onSignIn = onGoogleSignIn,
-                    onSignOut = onGoogleSignOut,
-                    onSyncNow = onSyncNow
-                )
-            }
-
-            // 3. Título da seção Meus Projetos
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Banner discreto e honesto de nuvem opcional (só quando configurado)
+                if (cloudState.isFirebaseAvailable) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                     ) {
-                        Icon(
-                            Icons.Default.FolderOpen,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                        Text(
-                            text = "Projetos salvos (${projects.size})",
-                            style = MaterialTheme.typography.titleLarge
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    if (cloudState.userId != null) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = if (cloudState.userId != null) {
+                                        val st = when (cloudState.syncStatus) {
+                                            SyncStatus.SYNCING -> "Sincronizando..."
+                                            SyncStatus.SYNCED -> "Sincronizado (${cloudState.userName ?: "Google"})"
+                                            SyncStatus.PENDING_OFFLINE -> "Salvo localmente (pendente offline)"
+                                            else -> "Backup opcional ativo"
+                                        }
+                                        st
+                                    } else {
+                                        "100% offline no aparelho. Backup Google opcional disponível."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (cloudState.userId != null) {
+                                TextButton(onClick = onSyncNow) {
+                                    Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Sincronizar")
+                                }
+                            } else {
+                                TextButton(onClick = onGoogleSignIn, enabled = !isSigningIn) {
+                                    Text(if (isSigningIn) "Entrando..." else "Entrar")
+                                }
+                            }
+                        }
                     }
+                }
+
+                // Título da grade
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = if (themeMode == ThemeMode.AUTO) "Tema: Auto" else "Tema: ${themeMode.label}",
+                        text = "Meus desenhos (${projects.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "Toque para abrir",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
 
-            // 4. Estado vazio fofo OU grade de projetos salvos (locais + nuvem)
-            if (projects.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Card(
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                if (projects.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentAlignment = Alignment.Center
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(24.dp)
                         ) {
                             Icon(
-                                Icons.Default.Brush,
+                                Icons.Rounded.Palette,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(44.dp)
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                                modifier = Modifier.size(64.dp)
                             )
-                            Text("Sua galeria ainda está vazia", style = MaterialTheme.typography.titleMedium)
+                            Text("Sua galeria está pronta!", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
                             Text(
-                                "Toque em \"Novo projeto\" ou importe uma foto para começar a pintar com camadas!",
+                                "Toque em \"Nova tela\" para desenhar do zero ou em \"Importar foto / linha\" para colorir um desenho feito no papel.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Button(onClick = { showNewDialog = true }) {
-                                Icon(Icons.Default.Add, contentDescription = null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("Criar primeiro desenho")
-                            }
                         }
                     }
-                }
-            } else {
-                items(projects, key = { it.id }) { proj ->
-                    ProjectCard(
-                        project = proj,
-                        formattedDate = dateFormatter.format(Date(proj.updatedAtMillis)),
-                        onOpen = { onOpenProject(proj.id) },
-                        onRename = {
-                            renamingProject = proj
-                            renameInput = proj.name
-                        },
-                        onDelete = { deletingProject = proj }
-                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(columns),
+                        contentPadding = PaddingValues(bottom = 86.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        items(projects, key = { it.id }) { project ->
+                            ProjectGalleryCard(
+                                project = project,
+                                onOpen = { onOpenProject(project.id) },
+                                onRename = { renamingMeta = project },
+                                onDuplicate = { onDuplicateProject(project.id) },
+                                onDelete = { deletingMeta = project }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -363,344 +385,154 @@ fun HomeScreen(
     if (showNewDialog) {
         NewProjectDialog(
             onDismiss = { showNewDialog = false },
-            onCreate = { name, preset, bgType, bgColor ->
+            onCreate = { name, w, h, bgType, bgColor ->
                 showNewDialog = false
-                onCreateProject(name, preset, bgType, bgColor)
+                onCreateProject(name, w, h, bgType, bgColor)
             }
         )
     }
 
-    if (showImportDialog) {
+    renamingMeta?.let { target ->
+        var text by remember(target.id) { mutableStateOf(target.name) }
         AlertDialog(
-            onDismissRequest = { showImportDialog = false },
-            title = { Text("Importar imagem") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Escolha de onde deseja trazer a foto para criar uma camada:")
-                    Button(
-                        onClick = {
-                            showImportDialog = false
-                            onImportFromGallery()
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("import_gallery_btn")
-                    ) {
-                        Icon(Icons.Default.Image, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Escolher da Galeria (Photo Picker)")
-                    }
-                    FilledTonalButton(
-                        onClick = {
-                            showImportDialog = false
-                            onImportFromCamera()
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("import_camera_btn")
-                    ) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Tirar foto com a Câmera")
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showImportDialog = false }) { Text("Cancelar") }
-            }
-        )
-    }
-
-    val targetRename = renamingProject
-    if (targetRename != null) {
-        AlertDialog(
-            onDismissRequest = { renamingProject = null },
-            title = { Text("Renomear projeto") },
+            onDismissRequest = { renamingMeta = null },
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Renomear projeto", fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
-                    value = renameInput,
-                    onValueChange = { renameInput = it.take(100) },
-                    label = { Text("Nome do projeto") },
-                    singleLine = true
+                    value = text,
+                    onValueChange = { text = it.take(80) },
+                    label = { Text("Novo nome") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    onRenameProject(targetRename.id, renameInput)
-                    renamingProject = null
-                }) { Text("Salvar") }
+                Button(onClick = { onRenameProject(target.id, text); renamingMeta = null }) { Text("Salvar") }
             },
             dismissButton = {
-                TextButton(onClick = { renamingProject = null }) { Text("Cancelar") }
+                TextButton(onClick = { renamingMeta = null }) { Text("Cancelar") }
             }
         )
     }
 
-    val targetDelete = deletingProject
-    if (targetDelete != null) {
+    deletingMeta?.let { target ->
         AlertDialog(
-            onDismissRequest = { deletingProject = null },
-            title = { Text("Excluir \"${targetDelete.name}\"?") },
-            text = { Text("O projeto será removido do aparelho${if (cloudState.userId != null) " e da sua nuvem" else ""}.") },
+            onDismissRequest = { deletingMeta = null },
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Excluir desenho?", fontWeight = FontWeight.Bold) },
+            text = { Text("Tem certeza que deseja apagar \"${target.name}\" da galeria?") },
             confirmButton = {
                 Button(
-                    onClick = {
-                        onDeleteProject(targetDelete.id)
-                        deletingProject = null
-                    },
+                    onClick = { onDeleteProject(target.id); deletingMeta = null },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) { Text("Excluir") }
             },
             dismissButton = {
-                TextButton(onClick = { deletingProject = null }) { Text("Cancelar") }
+                TextButton(onClick = { deletingMeta = null }) { Text("Cancelar") }
             }
         )
     }
 }
 
 @Composable
-private fun QuickActionPill(
-    label: String,
-    icon: ImageVector,
-    containerColor: Color,
-    contentColor: Color,
-    testTag: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        modifier = Modifier.testTag(testTag)
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun CloudSyncBanner(
-    cloudState: CloudUiState,
-    isSigningIn: Boolean,
-    onSignIn: () -> Unit,
-    onSignOut: () -> Unit,
-    onSyncNow: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            val statusIcon = when {
-                cloudState.userId == null -> Icons.Default.CloudOff
-                cloudState.syncStatus == SyncStatus.SYNCING -> Icons.Default.CloudSync
-                cloudState.syncStatus == SyncStatus.SYNCED -> Icons.Default.CloudDone
-                else -> Icons.Default.CloudOff
-            }
-            val iconTint = when {
-                cloudState.userId == null -> MaterialTheme.colorScheme.secondary
-                cloudState.syncStatus == SyncStatus.SYNCED -> MaterialTheme.colorScheme.tertiary
-                cloudState.syncStatus == SyncStatus.ERROR -> MaterialTheme.colorScheme.error
-                else -> MaterialTheme.colorScheme.primary
-            }
-
-            Surface(
-                shape = CircleShape,
-                color = iconTint.copy(alpha = 0.14f)
-            ) {
-                Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    if (cloudState.syncStatus == SyncStatus.SYNCING || isSigningIn) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                    } else {
-                        Icon(statusIcon, contentDescription = null, tint = iconTint)
-                    }
-                }
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                if (cloudState.userId == null) {
-                    Text("Nuvem gratuita (Opcional)", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = if (cloudState.isFirebaseAvailable) {
-                            "Funciona 100% offline. Entre com Google para sincronizar entre tablet e PC."
-                        } else {
-                            "Modo 100% offline ativo. Adicione google-services.json para ativar a nuvem."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Text(
-                        text = cloudState.userName ?: cloudState.userEmail ?: "Conectado",
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val subtitle = when (cloudState.syncStatus) {
-                        SyncStatus.SYNCING -> "Sincronizando projetos na nuvem..."
-                        SyncStatus.SYNCED -> "Sincronizado na nuvem • pronto no tablet e PC"
-                        SyncStatus.PENDING_OFFLINE -> "Offline • ${cloudState.pendingCount} item(ns) na fila"
-                        SyncStatus.ERROR -> cloudState.cloudError ?: "Erro ao sincronizar"
-                        SyncStatus.LOCAL_ONLY -> "Conectado"
-                    }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            if (cloudState.userId == null) {
-                Button(
-                    onClick = onSignIn,
-                    enabled = !isSigningIn,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.testTag("google_sign_in_button")
-                ) {
-                    Text("Entrar com Google")
-                }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(
-                        onClick = onSyncNow,
-                        modifier = Modifier.testTag("cloud_sync_now_btn")
-                    ) {
-                        Icon(Icons.Default.Sync, contentDescription = "Sincronizar agora")
-                    }
-                    IconButton(
-                        onClick = onSignOut,
-                        modifier = Modifier.testTag("cloud_sign_out_btn")
-                    ) {
-                        Icon(Icons.Default.Logout, contentDescription = "Sair da conta Google")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProjectCard(
+private fun ProjectGalleryCard(
     project: LocalProjectMeta,
-    formattedDate: String,
     onOpen: () -> Unit,
     onRename: () -> Unit,
+    onDuplicate: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
     val thumbBitmap = remember(project.id, project.updatedAtMillis, project.thumbnailPath, project.cloudThumbnailBase64) {
         when {
-            !project.thumbnailPath.isNullOrBlank() && File(project.thumbnailPath).exists() -> {
+            !project.thumbnailPath.isNullOrBlank() && File(project.thumbnailPath).exists() ->
                 BitmapFactory.decodeFile(project.thumbnailPath)
-            }
-            !project.cloudThumbnailBase64.isNullOrBlank() -> {
-                try {
-                    val bytes = Base64.decode(project.cloudThumbnailBase64, Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                } catch (_: Exception) {
-                    null
-                }
-            }
+            !project.cloudThumbnailBase64.isNullOrBlank() -> runCatching {
+                val bytes = Base64.decode(project.cloudThumbnailBase64, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }.getOrNull()
             else -> null
         }
     }
 
+    val dateStr = remember(project.updatedAtMillis) {
+        SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(Date(project.updatedAtMillis))
+    }
+
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpen)
-            .testTag("project_card_${project.id}"),
+        onClick = onOpen,
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("project_card_${project.id}")
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(145.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .aspectRatio(1.15f)
+                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
                 contentAlignment = Alignment.Center
             ) {
+                CheckerboardBackground(modifier = Modifier.fillMaxSize())
                 if (thumbBitmap != null) {
                     Image(
                         bitmap = thumbBitmap.asImageBitmap(),
                         contentDescription = "Miniatura de ${project.name}",
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Icon(
-                        Icons.Default.Palette,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                        modifier = Modifier.size(44.dp)
-                    )
+                    Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), modifier = Modifier.size(42.dp))
                 }
-
-                // Badge de status na nuvem
-                val (badgeLabel, badgeIcon) = when {
-                    project.cloudOnly -> "Baixar da nuvem" to Icons.Default.CloudDownload
-                    project.pendingSync -> "Na fila" to Icons.Default.CloudSync
-                    project.syncedToCloud -> "Nuvem" to Icons.Default.CloudDone
-                    else -> "Local" to Icons.Default.FolderOpen
-                }
-                AssistChip(
-                    onClick = onOpen,
-                    label = { Text(badgeLabel, style = MaterialTheme.typography.labelSmall) },
-                    leadingIcon = {
-                        Icon(badgeIcon, contentDescription = null, modifier = Modifier.size(14.dp))
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                )
             }
 
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = project.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${project.width}×${project.height} • ${project.layerCount} cam. • $formattedDate",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    if (!project.cloudOnly) {
-                        IconButton(onClick = onRename) {
-                            Icon(Icons.Default.Edit, contentDescription = "Renomear projeto", modifier = Modifier.size(18.dp))
-                        }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = project.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${project.width}×${project.height} • ${project.layerCount} cam. • $dateStr",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "Opções de ${project.name}")
                     }
-                    IconButton(onClick = onDelete) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = "Excluir projeto",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Renomear") },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                            onClick = { menuExpanded = false; onRename() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Duplicar projeto") },
+                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                            onClick = { menuExpanded = false; onDuplicate() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Excluir", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            onClick = { menuExpanded = false; onDelete() }
                         )
                     }
                 }

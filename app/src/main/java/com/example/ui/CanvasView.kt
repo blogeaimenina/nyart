@@ -134,7 +134,7 @@ private class NyartCanvasView(context: Context) : View(context) {
     }
     private val solidBgPaint = Paint()
     private val checkerLightPaint = Paint().apply { color = 0xFFFFFFFF.toInt() }
-    private val checkerDarkPaint = Paint().apply { color = 0xFFE6DFE8.toInt() }
+    private val checkerDarkPaint = Paint().apply { color = 0xFFD0C8D6.toInt() }
     private val layerPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 

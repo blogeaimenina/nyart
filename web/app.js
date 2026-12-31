@@ -248,6 +248,7 @@ async function restoreSnapshot(snap) {
   state.activeLayerId = snap.activeLayerId;
   state.backgroundType = snap.backgroundType;
   state.backgroundColor = snap.backgroundColor;
+  syncBgCardsUI();
   renderLayersUI();
   renderComposite();
 }
@@ -813,8 +814,7 @@ async function loadSerializedProject(proj) {
   state.backgroundType = proj.backgroundType || "WHITE";
   state.backgroundColor = proj.backgroundColor || "#ffeef6";
   document.getElementById("projectNameInput").value = state.projectName;
-  document.getElementById("bgMode").value = state.backgroundType;
-  document.getElementById("bgColorPicker").value = state.backgroundColor;
+  syncBgCardsUI();
 
   resizeCanvasWorkspace(proj.width || 1080, proj.height || 1080);
   state.layers = [];
@@ -986,18 +986,87 @@ async function loadCloudProject(projectId) {
 }
 
 // ==================== UI BUILDERS ====================
+const TOOL_META = {
+  pen: { icon: "🖊️", label: "Caneta" },
+  pencil: { icon: "✏️", label: "Lápis" },
+  soft: { icon: "🖌️", label: "Pincel" },
+  marker: { icon: "🖍️", label: "Marcador" },
+  airbrush: { icon: "💨", label: "Aerógrafo" },
+  eraser: { icon: "🧽", label: "Borracha" },
+  bucket: { icon: "🪣", label: "Balde" },
+  eyedropper: { icon: "💧", label: "Conta-gotas" },
+  shape: { icon: "💖", label: "Formas" },
+  text: { icon: "🔤", label: "Texto" },
+  sticker: { icon: "✨", label: "Adesivos" }
+};
+
+function pulsePanel(el) {
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  el.classList.remove("highlight-pulse");
+  void el.offsetWidth;
+  el.classList.add("highlight-pulse");
+  setTimeout(() => el.classList.remove("highlight-pulse"), 900);
+}
+
+function updateStatusBar() {
+  const meta = TOOL_META[state.tool] || TOOL_META.pen;
+  const active = getActiveLayer();
+  const toolLbl = document.getElementById("statusToolLabel");
+  const brushLbl = document.getElementById("statusBrushLabel");
+  const colorDot = document.getElementById("statusColorDot");
+  const layerLbl = document.getElementById("statusLayerLabel");
+  if (toolLbl) toolLbl.textContent = `${meta.icon} ${meta.label}`;
+  if (brushLbl) brushLbl.textContent = `${state.brushSize}px`;
+  if (colorDot) colorDot.style.background = state.color;
+  if (layerLbl) layerLbl.textContent = active ? active.name : "Camada";
+}
+
+function updateShapeThumbnails() {
+  document.querySelectorAll("#shapeChips .shape-thumb-card").forEach((card) => {
+    const svg = card.querySelector("svg");
+    if (!svg) return;
+    const shapeEl = svg.querySelector("rect, circle, polygon, path");
+    if (shapeEl) {
+      shapeEl.setAttribute("fill", state.shapeFilled ? "currentColor" : "none");
+    }
+  });
+}
+
+function syncBgCardsUI() {
+  const picker = document.getElementById("bgColorPicker");
+  const preview = document.getElementById("editorBgColorPreview");
+  if (picker) picker.value = state.backgroundColor;
+  if (preview) preview.style.background = state.backgroundColor;
+  document.querySelectorAll("#editorBgCards .bg-card").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.bg === state.backgroundType);
+  });
+}
+
+function selectTool(toolKey) {
+  state.tool = toolKey;
+  document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b.dataset.tool === toolKey));
+  document.querySelectorAll(".tool-modal-card").forEach((b) => b.classList.toggle("active", b.dataset.pickTool === toolKey));
+  document.getElementById("shapeOptions").classList.toggle("hidden", state.tool !== "shape");
+  document.getElementById("textOptions").classList.toggle("hidden", state.tool !== "text");
+  document.getElementById("stickerOptions").classList.toggle("hidden", state.tool !== "sticker");
+  updateStatusBar();
+}
+
 function setColor(hex) {
   state.color = hex;
   document.getElementById("colorPicker").value = hex;
   document.querySelectorAll(".swatch").forEach((el) => {
     el.classList.toggle("active", el.dataset.color.toLowerCase() === hex.toLowerCase());
   });
+  updateStatusBar();
 }
 
 function updateBrushBadge() {
   document.getElementById("sizeVal").textContent = `${state.brushSize} px`;
   document.getElementById("opacityVal").textContent = `${Math.round(state.brushOpacity * 100)}%`;
   document.getElementById("brushSummary").textContent = `${state.brushSize} px • ${Math.round(state.brushOpacity * 100)}%`;
+  updateStatusBar();
 }
 
 function renderLayersUI() {
@@ -1008,12 +1077,14 @@ function renderLayersUI() {
     document.getElementById("layerOpacity").value = Math.round(active.opacity * 100);
     document.getElementById("layerOpacityVal").textContent = `${Math.round(active.opacity * 100)}%`;
   }
+  updateStatusBar();
 
   list.innerHTML = "";
   [...state.layers].reverse().forEach((layer, revIdx) => {
     const origIdx = state.layers.length - 1 - revIdx;
+    const isActive = layer.id === state.activeLayerId;
     const item = document.createElement("div");
-    item.className = `layer-item ${layer.id === state.activeLayerId ? "active" : ""}`;
+    item.className = `layer-item ${isActive ? "active" : ""}`;
     item.onclick = () => { state.activeLayerId = layer.id; renderLayersUI(); };
 
     const top = document.createElement("div");
@@ -1026,6 +1097,12 @@ function renderLayersUI() {
     nameSpan.className = "layer-name";
     nameSpan.textContent = `${layer.name} (${Math.round(layer.opacity * 100)}%)`;
     top.append(img, nameSpan);
+    if (isActive) {
+      const tag = document.createElement("span");
+      tag.className = "layer-active-tag";
+      tag.textContent = "ATIVA";
+      top.append(tag);
+    }
 
     const ctrls = document.createElement("div");
     ctrls.className = "layer-controls";
@@ -1106,30 +1183,64 @@ function bindUI() {
     stGrid.append(btn);
   });
 
-  // Ferramentas
+  // Ferramentas na barra lateral
   document.querySelectorAll(".tool-btn").forEach((btn) => {
+    btn.onclick = () => selectTool(btn.dataset.tool);
+  });
+
+  // Modal "Todas as ferramentas"
+  document.getElementById("btnAllTools").onclick = () => document.getElementById("modalAllTools").showModal();
+  document.querySelectorAll(".tool-modal-card").forEach((btn) => {
     btn.onclick = () => {
-      state.tool = btn.dataset.tool;
-      document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      document.getElementById("shapeOptions").classList.toggle("hidden", state.tool !== "shape");
-      document.getElementById("textOptions").classList.toggle("hidden", state.tool !== "text");
-      document.getElementById("stickerOptions").classList.toggle("hidden", state.tool !== "sticker");
+      selectTool(btn.dataset.pickTool);
+      document.getElementById("modalAllTools").close();
     };
   });
+  document.getElementById("modalPickPhoto").onclick = () => {
+    document.getElementById("modalAllTools").close();
+    document.getElementById("fileImportImg").click();
+  };
+  document.getElementById("modalPickCamera").onclick = () => {
+    document.getElementById("modalAllTools").close();
+    document.getElementById("fileCameraImg").click();
+  };
+  document.getElementById("modalPickExtract").onclick = () => {
+    document.getElementById("modalAllTools").close();
+    document.getElementById("modalExtractLine").showModal();
+  };
+  document.getElementById("modalPickRemoveBg").onclick = () => {
+    document.getElementById("modalAllTools").close();
+    document.getElementById("modalRemoveBg").showModal();
+  };
+
+  // Barra inferior separada (3 toques independentes: Ferramenta | Espessura/Cor | Camadas)
+  document.getElementById("statusToolBtn").onclick = () => {
+    if (state.tool === "shape") pulsePanel(document.getElementById("shapeOptions"));
+    else if (state.tool === "text") pulsePanel(document.getElementById("textOptions"));
+    else if (state.tool === "sticker") pulsePanel(document.getElementById("stickerOptions"));
+    else document.getElementById("modalAllTools").showModal();
+  };
+  document.getElementById("statusBrushBtn").onclick = () => pulsePanel(document.getElementById("colorPanelCard"));
+  document.getElementById("statusLayerBtn").onclick = () => pulsePanel(document.getElementById("layersPanelCard"));
 
   document.getElementById("colorPicker").oninput = (e) => setColor(e.target.value);
   document.getElementById("brushSize").oninput = (e) => { state.brushSize = +e.target.value; updateBrushBadge(); };
   document.getElementById("brushOpacity").oninput = (e) => { state.brushOpacity = +e.target.value / 100; updateBrushBadge(); };
   document.getElementById("projectNameInput").oninput = (e) => { state.projectName = e.target.value || "Sem título"; };
 
-  // Formas / Texto / Emojis
-  document.querySelectorAll("#shapeChips .mini-chip").forEach((btn) => {
+  // Formas com miniaturas desenhadas / Texto / Adesivos
+  document.querySelectorAll("#shapeChips .shape-thumb-card").forEach((btn) => {
     btn.onclick = () => {
       state.shape = btn.dataset.shape;
-      document.querySelectorAll("#shapeChips .mini-chip").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll("#shapeChips .shape-thumb-card").forEach((b) => b.classList.toggle("active", b === btn));
     };
   });
-  document.getElementById("shapeFilled").onchange = (e) => { state.shapeFilled = e.target.checked; };
+  document.getElementById("shapeFilled").onchange = (e) => {
+    state.shapeFilled = e.target.checked;
+    updateShapeThumbnails();
+  };
+  updateShapeThumbnails();
+
   document.getElementById("textInput").oninput = (e) => { state.text = e.target.value; };
   document.getElementById("textFont").onchange = (e) => { state.textFont = e.target.value; };
   document.getElementById("textBold").onchange = (e) => { state.textBold = e.target.checked; };
@@ -1193,13 +1304,26 @@ function bindUI() {
     renderComposite(); renderLayersUI();
     showToast("Camadas achatadas!");
   };
-  document.getElementById("bgMode").onchange = (e) => { state.backgroundType = e.target.value; renderComposite(); };
+
+  // Fundo visual (Transparente / Branco / Colorido)
+  document.querySelectorAll("#editorBgCards .bg-card").forEach((btn) => {
+    btn.onclick = () => {
+      pushUndo();
+      state.backgroundType = btn.dataset.bg;
+      syncBgCardsUI();
+      renderComposite();
+      if (state.backgroundType === "TRANSPARENT") {
+        showToast("Fundo transparente ativado (PNG manterá transparência)!");
+      }
+    };
+  });
   document.getElementById("bgColorPicker").oninput = (e) => {
     state.backgroundColor = e.target.value;
     state.backgroundType = "COLOR";
-    document.getElementById("bgMode").value = "COLOR";
+    syncBgCardsUI();
     renderComposite();
   };
+  syncBgCardsUI();
 
   // Undo / Redo / Clear / Zoom
   document.getElementById("btnUndo").onclick = async () => {
@@ -1225,7 +1349,7 @@ function bindUI() {
   document.getElementById("btnZoomFit").onclick = () => fitToStage();
   document.getElementById("btnLockZoom").onclick = (e) => {
     state.zoomLocked = !state.zoomLocked;
-    e.currentTarget.textContent = state.zoomLocked ? "🔒 Travado" : "🔓 Livre";
+    e.currentTarget.textContent = state.zoomLocked ? "🔒 Zoom travado" : "🔓 Travar zoom";
     e.currentTarget.classList.toggle("locked", state.zoomLocked);
   };
 
@@ -1237,10 +1361,8 @@ function bindUI() {
     localStorage.setItem("nyart_web_theme", document.body.classList.contains("dark") ? "dark" : "light");
   };
 
-  // Importar imagem
-  document.getElementById("btnImportImg").onclick = () => document.getElementById("fileImportImg").click();
-  document.getElementById("fileImportImg").onchange = (e) => {
-    const file = e.target.files?.[0];
+  // Importar foto (Galeria ou Câmera)
+  const handleImageFile = (file) => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
@@ -1254,24 +1376,39 @@ function bindUI() {
         state.layers.push(l);
         state.activeLayerId = l.id;
         renderComposite(); renderLayersUI();
-        showToast("Imagem importada como camada!");
+        showToast("Foto adicionada como nova camada!");
       };
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
+  };
+  document.getElementById("btnImportImg").onclick = () => document.getElementById("fileImportImg").click();
+  document.getElementById("fileImportImg").onchange = (e) => {
+    handleImageFile(e.target.files?.[0]);
+    e.target.value = "";
+  };
+  document.getElementById("btnCameraImg").onclick = () => document.getElementById("fileCameraImg").click();
+  document.getElementById("fileCameraImg").onchange = (e) => {
+    handleImageFile(e.target.files?.[0]);
     e.target.value = "";
   };
 
-  // Export PNG / JPG / .nyart.json
+  // Export PNG / JPG / .nyart.json / Salvar como
   const downloadFile = (url, filename) => {
     const a = document.createElement("a");
     a.href = url; a.download = filename; a.click();
   };
-  document.getElementById("btnExportPng").onclick = () => downloadFile(exportCompositeDataUrl("image/png"), `${state.projectName}.png`);
-  document.getElementById("btnExportJpg").onclick = () => downloadFile(exportCompositeDataUrl("image/jpeg", 0.94), `${state.projectName}.jpg`);
-  document.getElementById("btnExportNyart").onclick = () => {
-    const blob = new Blob([JSON.stringify(serializeCurrentProject())], { type: "application/json" });
-    downloadFile(URL.createObjectURL(blob), `${state.projectName}.nyart.json`);
+  document.getElementById("btnExportPng").onclick = () => {
+    downloadFile(exportCompositeDataUrl("image/png"), `${state.projectName}.png`);
+    showToast(state.backgroundType === "TRANSPARENT" ? "PNG baixado mantendo transparência!" : "PNG baixado!");
+  };
+  document.getElementById("btnExportJpg").onclick = () => {
+    if (state.backgroundType === "TRANSPARENT") {
+      const ok = confirm("Seu desenho está com fundo transparente. O formato JPG não suporta transparência e preencherá o fundo de branco. Deseja continuar em JPG?");
+      if (!ok) return;
+    }
+    downloadFile(exportCompositeDataUrl("image/jpeg", 0.94), `${state.projectName}.jpg`);
+    showToast(state.backgroundType === "TRANSPARENT" ? "JPG baixado (fundo transparente achatado em branco)." : "JPG baixado!");
   };
   document.getElementById("btnImportNyart").onclick = () => document.getElementById("fileImportNyart").click();
   document.getElementById("fileImportNyart").onchange = async (e) => {
@@ -1287,8 +1424,7 @@ function bindUI() {
     e.target.value = "";
   };
 
-  // Salvar local (IndexedDB) + nuvem (se conectado)
-  document.getElementById("btnSaveProject").onclick = async () => {
+  async function saveCurrentProjectToLocalAndCloud() {
     const data = serializeCurrentProject();
     await idbPutProject(data);
     if (state.fb && state.fbUser) {
@@ -1303,6 +1439,49 @@ function bindUI() {
     } else {
       showToast("Projeto salvo localmente no navegador!");
     }
+  }
+
+  document.getElementById("btnSaveProject").onclick = () => saveCurrentProjectToLocalAndCloud();
+
+  // Modal "Salvar como"
+  const updateSaveAsWarning = () => {
+    const fmt = document.querySelector("input[name='saveAsFormat']:checked")?.value || "png";
+    const warn = document.getElementById("saveAsJpgWarning");
+    warn.classList.toggle("hidden", !(fmt === "jpg" && state.backgroundType === "TRANSPARENT"));
+  };
+  document.querySelectorAll("input[name='saveAsFormat']").forEach((r) => {
+    r.onchange = updateSaveAsWarning;
+  });
+  document.getElementById("btnSaveAs").onclick = () => {
+    document.getElementById("saveAsName").value = state.projectName;
+    updateSaveAsWarning();
+    document.getElementById("modalSaveAs").showModal();
+  };
+  document.getElementById("confirmSaveAs").onclick = async () => {
+    const chosenName = document.getElementById("saveAsName").value.trim() || "Meu Desenho";
+    const fmt = document.querySelector("input[name='saveAsFormat']:checked")?.value || "png";
+    document.getElementById("modalSaveAs").close();
+
+    if (fmt === "png") {
+      downloadFile(exportCompositeDataUrl("image/png"), `${chosenName}.png`);
+      showToast(state.backgroundType === "TRANSPARENT" ? `Salvo "${chosenName}.png" com transparência!` : `Salvo "${chosenName}.png"!`);
+    } else if (fmt === "jpg") {
+      downloadFile(exportCompositeDataUrl("image/jpeg", 0.94), `${chosenName}.jpg`);
+      showToast(state.backgroundType === "TRANSPARENT" ? `Salvo "${chosenName}.jpg" (fundo branco).` : `Salvo "${chosenName}.jpg"!`);
+    } else if (fmt === "nyartjson") {
+      const snap = serializeCurrentProject();
+      snap.name = chosenName;
+      const blob = new Blob([JSON.stringify(snap)], { type: "application/json" });
+      downloadFile(URL.createObjectURL(blob), `${chosenName}.nyart.json`);
+      showToast(`Arquivo "${chosenName}.nyart.json" baixado!`);
+    } else if (fmt === "project") {
+      if (chosenName.toLowerCase() !== state.projectName.toLowerCase()) {
+        state.projectId = uid("nyart");
+      }
+      state.projectName = chosenName;
+      document.getElementById("projectNameInput").value = chosenName;
+      await saveCurrentProjectToLocalAndCloud();
+    }
   };
 
   // Modais
@@ -1310,16 +1489,33 @@ function bindUI() {
     btn.onclick = () => btn.closest("dialog").close();
   });
 
-  document.getElementById("btnNewProject").onclick = () => document.getElementById("modalNewProject").showModal();
+  // Novo Projeto com cartões visuais de fundo (Transparente xadrez, Branco, Colorido)
+  let selectedNewBg = "WHITE";
+  const updateNewProjBgUI = () => {
+    document.querySelectorAll("#newProjBgCards .bg-card").forEach((b) => {
+      b.classList.toggle("active", b.dataset.newBg === selectedNewBg);
+    });
+    document.getElementById("newProjColorRow").classList.toggle("hidden", selectedNewBg !== "COLOR");
+    document.getElementById("newProjBgColorPreview").style.background = document.getElementById("newProjBgColor").value;
+  };
+  document.querySelectorAll("#newProjBgCards .bg-card").forEach((b) => {
+    b.onclick = () => { selectedNewBg = b.dataset.newBg; updateNewProjBgUI(); };
+  });
+  document.getElementById("newProjBgColor").oninput = () => updateNewProjBgUI();
+  document.getElementById("btnNewProject").onclick = () => {
+    updateNewProjBgUI();
+    document.getElementById("modalNewProject").showModal();
+  };
   document.getElementById("confirmNewProj").onclick = () => {
     const name = document.getElementById("newProjName").value.trim() || "Meu Desenho";
     const [w, h] = document.getElementById("newProjPreset").value.split("x").map(Number);
-    const bg = document.getElementById("newProjBg").value;
+    const bgColor = document.getElementById("newProjBgColor").value || "#ffeef6";
     state.projectId = uid("nyart");
     state.projectName = name;
-    state.backgroundType = bg;
+    state.backgroundType = selectedNewBg;
+    state.backgroundColor = bgColor;
     document.getElementById("projectNameInput").value = name;
-    document.getElementById("bgMode").value = bg;
+    syncBgCardsUI();
     resizeCanvasWorkspace(w, h);
     state.layers = [createLayerObj("Camada 1")];
     state.activeLayerId = state.layers[0].id;

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,22 +36,33 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.BorderColor
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Colorize
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -78,17 +90,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.engine.DrawingEngine
@@ -99,9 +116,371 @@ import com.example.model.NyartPalettes
 import com.example.model.ShapeType
 import com.example.model.TextFontStyle
 import com.example.model.TextStampConfig
+import com.example.model.ToolType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Fundo xadrez cinza/branco para representar transparência real em miniaturas, cartões e prévias.
+ */
+@Composable
+fun CheckerboardBackground(
+    modifier: Modifier = Modifier,
+    tileSizeDp: Dp = 7.dp
+) {
+    Canvas(modifier = modifier) {
+        val step = tileSizeDp.toPx().coerceAtLeast(4f)
+        val light = Color(0xFFFFFFFF)
+        val dark = Color(0xFFCDC5D4)
+        var row = 0
+        var y = 0f
+        while (y < size.height) {
+            var col = 0
+            var x = 0f
+            while (x < size.width) {
+                drawRect(
+                    color = if ((row + col) % 2 == 0) light else dark,
+                    topLeft = Offset(x, y),
+                    size = Size(
+                        width = minOf(step, size.width - x),
+                        height = minOf(step, size.height - y)
+                    )
+                )
+                x += step
+                col++
+            }
+            y += step
+            row++
+        }
+    }
+}
+
+/**
+ * Seletor visual grande e claro para o fundo da página:
+ * Transparente (xadrez), Branco ou Colorido (com escolha de cor).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BackgroundModeSelector(
+    backgroundType: BackgroundType,
+    backgroundColor: Int,
+    selectedBrushColor: Int,
+    onBackgroundChange: (BackgroundType, Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val orderedModes = listOf(
+        BackgroundType.TRANSPARENT,
+        BackgroundType.WHITE,
+        BackgroundType.COLOR
+    )
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            orderedModes.forEach { bg ->
+                val isSelected = backgroundType == bg
+                val effectiveColor = if (backgroundColor == AndroidColor.WHITE) 0xFFFFEEF6.toInt() else backgroundColor
+
+                Surface(
+                    onClick = {
+                        val colorToUse = if (bg == BackgroundType.COLOR) effectiveColor else backgroundColor
+                        onBackgroundChange(bg, colorToUse)
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(
+                        width = if (isSelected) 2.5.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("bg_option_${bg.name.lowercase()}")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        // Miniatura visual do tipo de fundo
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                        ) {
+                            when (bg) {
+                                BackgroundType.TRANSPARENT -> {
+                                    CheckerboardBackground(
+                                        modifier = Modifier.fillMaxSize(),
+                                        tileSizeDp = 6.dp
+                                    )
+                                }
+                                BackgroundType.WHITE -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Color.White)
+                                    )
+                                }
+                                BackgroundType.COLOR -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Color(effectiveColor))
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = bg.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+
+        if (backgroundType == BackgroundType.TRANSPARENT) {
+            Text(
+                text = "Fundo xadrez: transparência real preservada ao exportar ou compartilhar PNG.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (backgroundType == BackgroundType.COLOR) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val bgSwatches = listOf(
+                    0xFFFFEEF6.toInt(),
+                    0xFFF2EAFF.toInt(),
+                    0xFFE4FAF3.toInt(),
+                    0xFFFFF8E1.toInt(),
+                    0xFFE3F2FD.toInt(),
+                    0xFF211A29.toInt(),
+                    selectedBrushColor
+                ).distinct()
+                bgSwatches.forEach { c ->
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(c))
+                            .border(
+                                if (c == backgroundColor) 3.dp else 1.dp,
+                                if (c == backgroundColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                CircleShape
+                            )
+                            .clickable { onBackgroundChange(BackgroundType.COLOR, c) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Miniatura desenhada de verdade para cada forma geométrica/fofa.
+ */
+@Composable
+fun ShapeThumbnailCanvas(
+    shape: ShapeType,
+    filled: Boolean,
+    tintColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val pad = size.minDimension * 0.14f
+        val left = pad
+        val top = pad
+        val right = size.width - pad
+        val bottom = size.height - pad
+        val w = right - left
+        val h = bottom - top
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val stroke = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val drawStyle = if (filled) Fill else stroke
+
+        when (shape) {
+            ShapeType.LINE -> {
+                drawLine(
+                    color = tintColor,
+                    start = Offset(left, bottom),
+                    end = Offset(right, top),
+                    strokeWidth = 3.6.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+
+            ShapeType.RECTANGLE -> {
+                drawRect(
+                    color = tintColor,
+                    topLeft = Offset(left, top + h * 0.08f),
+                    size = Size(w, h * 0.84f),
+                    style = drawStyle
+                )
+            }
+
+            ShapeType.CIRCLE -> {
+                drawCircle(
+                    color = tintColor,
+                    radius = minOf(w, h) / 2f,
+                    center = Offset(cx, cy),
+                    style = drawStyle
+                )
+            }
+
+            ShapeType.TRIANGLE -> {
+                val p = Path().apply {
+                    moveTo(cx, top)
+                    lineTo(right, bottom)
+                    lineTo(left, bottom)
+                    close()
+                }
+                drawPath(path = p, color = tintColor, style = drawStyle)
+            }
+
+            ShapeType.STAR -> {
+                val outerR = minOf(w, h) / 2f
+                val innerR = outerR * 0.44f
+                val p = Path()
+                for (i in 0 until 10) {
+                    val r = if (i % 2 == 0) outerR else innerR
+                    val angle = -PI / 2.0 + i * PI / 5.0
+                    val px = cx + (cos(angle) * r).toFloat()
+                    val py = cy + (sin(angle) * r).toFloat()
+                    if (i == 0) p.moveTo(px, py) else p.lineTo(px, py)
+                }
+                p.close()
+                drawPath(path = p, color = tintColor, style = drawStyle)
+            }
+
+            ShapeType.HEART -> {
+                val p = Path().apply {
+                    val topCurveY = top + h * 0.30f
+                    moveTo(cx, bottom)
+                    cubicTo(
+                        left - w * 0.10f, top + h * 0.62f,
+                        left, top - h * 0.05f,
+                        cx, topCurveY
+                    )
+                    cubicTo(
+                        right, top - h * 0.05f,
+                        right + w * 0.10f, top + h * 0.62f,
+                        cx, bottom
+                    )
+                    close()
+                }
+                drawPath(path = p, color = tintColor, style = drawStyle)
+            }
+        }
+    }
+}
+
+/**
+ * Ícone correspondente a cada ferramenta de desenho (reutilizado na barra e no seletor rápido).
+ */
+fun toolIconVector(tool: ToolType): ImageVector = when (tool) {
+    ToolType.PEN -> Icons.Default.Create
+    ToolType.PENCIL -> Icons.Default.Edit
+    ToolType.SOFT_BRUSH -> Icons.Default.Brush
+    ToolType.MARKER -> Icons.Default.BorderColor
+    ToolType.AIRBRUSH -> Icons.Default.Grain
+    ToolType.ERASER -> Icons.Default.CleaningServices
+    ToolType.BUCKET -> Icons.Default.FormatColorFill
+    ToolType.EYEDROPPER -> Icons.Default.Colorize
+    ToolType.SHAPE -> Icons.Default.Category
+    ToolType.TEXT -> Icons.Default.TextFields
+    ToolType.STICKER -> Icons.Default.EmojiEmotions
+}
+
+/**
+ * Grade de ferramentas rápida (aberta ao tocar no nome da ferramenta na barra inferior).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ToolsPickerPanel(
+    selectedTool: ToolType,
+    onSelectTool: (ToolType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Escolher ferramenta", style = MaterialTheme.typography.titleMedium)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ToolType.entries.forEach { tool ->
+                val selected = tool == selectedTool
+                Surface(
+                    onClick = { onSelectTool(tool) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(
+                        width = if (selected) 2.dp else 1.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier.testTag("picker_tool_${tool.name.lowercase()}")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(92.dp)
+                            .padding(vertical = 10.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = toolIconVector(tool),
+                            contentDescription = tool.label,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(
+                            text = tool.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Painel de Cores (Paleta fofa + Seletor HSV/RGB) + Espessura e Opacidade com prévia ao vivo.
@@ -359,213 +738,101 @@ fun LayersPanel(
     // Exibe topo primeiro (como editores profissionais)
     val reversedLayers = remember(layers) { layers.reversed() }
 
-    Column(
+    LazyColumn(
         modifier = modifier
             .fillMaxWidth()
-            .padding(12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Cabeçalho e botões de adicionar camada
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Default.Layers, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Camadas (${layers.size})", style = MaterialTheme.typography.titleMedium)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(
-                    onClick = onAddTransparent,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.testTag("add_transparent_layer_btn")
+        // Cabeçalho + botões grandes e claros de adicionar camada
+        item(key = "layers_header") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Vazia", style = MaterialTheme.typography.labelMedium)
-                }
-                OutlinedButton(
-                    onClick = { onAddColored(selectedBrushColor) },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.testTag("add_colored_layer_btn")
-                ) {
-                    Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Cor", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
-
-        // Opacidade da camada ativa + ações rápidas
-        if (activeLayer != null) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            "Opacidade: ${activeLayer.name}",
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            "${(activeLayer.opacity * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                    Slider(
-                        value = activeLayer.opacity,
-                        onValueChange = { onOpacityChange(activeLayer.id, it) },
-                        valueRange = 0f..1f
+                    Icon(Icons.Default.Layers, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text(
+                        "Camadas (${layers.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        TextButton(onClick = { onMergeDown(activeLayer.id) }) {
-                            Icon(Icons.Default.MergeType, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Mesclar abaixo")
-                        }
-                        TextButton(onClick = { showFlattenConfirm = true }) {
-                            Text("Achatar tudo")
-                        }
-                    }
-                }
-            }
-        }
-
-        // Lista de camadas com miniaturas
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false)
-                .heightIn(max = 320.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            itemsIndexed(reversedLayers, key = { _, l -> l.id }) { revIndex, layer ->
-                val isSelected = layer.id == activeLayerId
-                val originalIndex = layers.size - 1 - revIndex
-                val thumbBitmap = remember(layer.id, layer.revision) {
-                    val scale = minOf(72f / layer.bitmap.width, 72f / layer.bitmap.height, 1f)
-                    val tw = (layer.bitmap.width * scale).roundToInt().coerceAtLeast(1)
-                    val th = (layer.bitmap.height * scale).roundToInt().coerceAtLeast(1)
-                    Bitmap.createScaledBitmap(layer.bitmap, tw, th, true)
                 }
 
-                Card(
+                FilledTonalButton(
+                    onClick = onAddTransparent,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelectLayer(layer.id) },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        }
-                    ),
-                    border = BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                    )
+                        .testTag("add_transparent_layer_btn")
                 ) {
-                    Column(modifier = Modifier.padding(8.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Miniatura sobre fundo xadrez
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFFF0EAF2))
-                                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    bitmap = thumbBitmap.asImageBitmap(),
-                                    contentDescription = "Miniatura da camada ${layer.name}",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(44.dp)
-                                )
-                            }
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Nova camada transparente", style = MaterialTheme.typography.labelLarge)
+                }
 
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = layer.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${(layer.opacity * 100).roundToInt()}%${if (layer.locked) " • Travada" else ""}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                OutlinedButton(
+                    onClick = { onAddColored(selectedBrushColor) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("add_colored_layer_btn")
+                ) {
+                    Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Nova camada colorida", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
 
-                            IconButton(onClick = { onToggleVisible(layer.id) }) {
-                                Icon(
-                                    imageVector = if (layer.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = if (layer.visible) "Ocultar camada" else "Mostrar camada",
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            IconButton(onClick = { onToggleLock(layer.id) }) {
-                                Icon(
-                                    imageVector = if (layer.locked) Icons.Default.Lock else Icons.Default.LockOpen,
-                                    contentDescription = if (layer.locked) "Destravar camada" else "Travar camada",
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (layer.locked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        // Ações de reordenar, renomear, duplicar, excluir
+        // Opacidade da camada ativa + mesclar / achatar
+        if (activeLayer != null) {
+            item(key = "active_layer_controls") {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            IconButton(
-                                onClick = { onMoveUp(layer.id) },
-                                enabled = originalIndex < layers.lastIndex
+                            Text(
+                                "Opacidade: ${activeLayer.name}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "${(activeLayer.opacity * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Slider(
+                            value = activeLayer.opacity,
+                            onValueChange = { onOpacityChange(activeLayer.id, it) },
+                            valueRange = 0f..1f,
+                            modifier = Modifier.testTag("layer_opacity_slider")
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            TextButton(
+                                onClick = { onMergeDown(activeLayer.id) },
+                                modifier = Modifier.testTag("merge_down_btn")
                             ) {
-                                Icon(Icons.Default.ArrowUpward, contentDescription = "Subir camada", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.MergeType, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Mesclar abaixo")
                             }
-                            IconButton(
-                                onClick = { onMoveDown(layer.id) },
-                                enabled = originalIndex > 0
+                            TextButton(
+                                onClick = { showFlattenConfirm = true },
+                                modifier = Modifier.testTag("flatten_all_btn")
                             ) {
-                                Icon(Icons.Default.ArrowDownward, contentDescription = "Descer camada", modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(onClick = {
-                                renamingLayer = layer
-                                renameText = layer.name
-                            }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Renomear camada", modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(onClick = { onDuplicateLayer(layer.id) }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "Duplicar camada", modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(
-                                onClick = { onDeleteLayer(layer.id) },
-                                enabled = layers.size > 1
-                            ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Excluir camada",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = if (layers.size > 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
-                                )
+                                Text("Achatar tudo")
                             }
                         }
                     }
@@ -573,57 +840,170 @@ fun LayersPanel(
             }
         }
 
-        HorizontalDivider()
-
-        // Seletor de Fundo (Branco, Transparente, Colorido)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Fundo da página", style = MaterialTheme.typography.labelLarge)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                BackgroundType.entries.forEach { bg ->
-                    FilterChip(
-                        selected = backgroundType == bg,
-                        onClick = {
-                            val colorToUse = if (bg == BackgroundType.COLOR && backgroundColor == AndroidColor.WHITE) {
-                                0xFFFFEEF6.toInt()
-                            } else {
-                                backgroundColor
-                            }
-                            onBackgroundChange(bg, colorToUse)
-                        },
-                        label = { Text(bg.label, style = MaterialTheme.typography.labelSmall) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+        // Lista de camadas com miniaturas sobre fundo xadrez real
+        itemsIndexed(reversedLayers, key = { _, l -> l.id }) { revIndex, layer ->
+            val isSelected = layer.id == activeLayerId
+            val originalIndex = layers.size - 1 - revIndex
+            val thumbBitmap = remember(layer.id, layer.revision) {
+                val scale = minOf(84f / layer.bitmap.width, 84f / layer.bitmap.height, 1f)
+                val tw = (layer.bitmap.width * scale).roundToInt().coerceAtLeast(1)
+                val th = (layer.bitmap.height * scale).roundToInt().coerceAtLeast(1)
+                Bitmap.createScaledBitmap(layer.bitmap, tw, th, true)
             }
-            if (backgroundType == BackgroundType.COLOR) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val bgSwatches = listOf(
-                        0xFFFFF4F8.toInt(), 0xFFF3EBFF.toInt(), 0xFFE6FBF4.toInt(),
-                        0xFFFFF8E1.toInt(), 0xFFE3F2FD.toInt(), 0xFF211A29.toInt(),
-                        selectedBrushColor
-                    )
-                    bgSwatches.forEach { c ->
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelectLayer(layer.id) }
+                    .testTag("layer_card_${layer.id}"),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    }
+                ),
+                border = BorderStroke(
+                    width = if (isSelected) 2.5.dp else 1.dp,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                )
+            ) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Miniatura sobre fundo xadrez real (mostra transparência!)
                         Box(
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(Color(c))
-                                .border(
-                                    if (c == backgroundColor) 2.5.dp else 1.dp,
-                                    if (c == backgroundColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                    CircleShape
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CheckerboardBackground(
+                                modifier = Modifier.fillMaxSize(),
+                                tileSizeDp = 6.dp
+                            )
+                            Image(
+                                bitmap = thumbBitmap.asImageBitmap(),
+                                contentDescription = "Miniatura da camada ${layer.name}",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(48.dp)
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = layer.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
-                                .clickable { onBackgroundChange(BackgroundType.COLOR, c) }
-                        )
+                                if (isSelected) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.primary
+                                    ) {
+                                        Text(
+                                            text = "ATIVA",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            fontSize = 9.sp,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "${(layer.opacity * 100).roundToInt()}%${if (layer.locked) " • Travada" else ""}${if (!layer.visible) " • Oculta" else ""}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        IconButton(onClick = { onToggleVisible(layer.id) }) {
+                            Icon(
+                                imageVector = if (layer.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                contentDescription = if (layer.visible) "Ocultar camada" else "Mostrar camada",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(onClick = { onToggleLock(layer.id) }) {
+                            Icon(
+                                imageVector = if (layer.locked) Icons.Default.Lock else Icons.Default.LockOpen,
+                                contentDescription = if (layer.locked) "Destravar camada" else "Travar camada",
+                                modifier = Modifier.size(20.dp),
+                                tint = if (layer.locked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Ações de reordenar, renomear, duplicar, excluir
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        IconButton(
+                            onClick = { onMoveUp(layer.id) },
+                            enabled = originalIndex < layers.lastIndex
+                        ) {
+                            Icon(Icons.Default.ArrowUpward, contentDescription = "Subir camada", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(
+                            onClick = { onMoveDown(layer.id) },
+                            enabled = originalIndex > 0
+                        ) {
+                            Icon(Icons.Default.ArrowDownward, contentDescription = "Descer camada", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = {
+                            renamingLayer = layer
+                            renameText = layer.name
+                        }) {
+                            Icon(Icons.Default.Edit, contentDescription = "Renomear camada", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = { onDuplicateLayer(layer.id) }) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Duplicar camada", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(
+                            onClick = { onDeleteLayer(layer.id) },
+                            enabled = layers.size > 1
+                        ) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = "Excluir camada",
+                                modifier = Modifier.size(18.dp),
+                                tint = if (layers.size > 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+                            )
+                        }
                     }
                 }
+            }
+        }
+
+        // Seletor visual de Fundo (Transparente com xadrez, Branco, Colorido)
+        item(key = "background_section") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text(
+                    "Fundo",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                BackgroundModeSelector(
+                    backgroundType = backgroundType,
+                    backgroundColor = backgroundColor,
+                    selectedBrushColor = selectedBrushColor,
+                    onBackgroundChange = onBackgroundChange
+                )
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -680,28 +1060,85 @@ fun LayersPanel(
 fun ShapeOptionsPanel(
     selectedShape: ShapeType,
     filled: Boolean,
+    previewColor: Int,
     onSelectShape: (ShapeType) -> Unit,
     onFilledChange: (Boolean) -> Unit
 ) {
+    val shapeTint = remember(previewColor) {
+        val c = Color(previewColor)
+        c
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Formas (arraste na tela para desenhar)", style = MaterialTheme.typography.titleMedium)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ShapeType.entries.forEach { shape ->
-                FilterChip(
-                    selected = selectedShape == shape,
-                    onClick = { onSelectShape(shape) },
-                    label = { Text(shape.label) }
-                )
+
+        // Grade visual 3x2 com miniaturas desenhadas de verdade para cada forma
+        val rows = remember { ShapeType.entries.chunked(3) }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            rows.forEach { rowShapes ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowShapes.forEach { shape ->
+                        val isSelected = selectedShape == shape
+                        val drawColor = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else if (previewColor == AndroidColor.WHITE) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            shapeTint
+                        }
+                        Surface(
+                            onClick = { onSelectShape(shape) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            },
+                            border = BorderStroke(
+                                width = if (isSelected) 2.5.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("shape_thumb_${shape.name.lowercase()}")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                ShapeThumbnailCanvas(
+                                    shape = shape,
+                                    filled = filled,
+                                    tintColor = drawColor,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Text(
+                                    text = shape.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -873,41 +1310,15 @@ fun NewProjectDialog(
                 }
 
                 Text("Fundo inicial", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BackgroundType.entries.forEach { bg ->
-                        FilterChip(
-                            selected = bgType == bg,
-                            onClick = { bgType = bg },
-                            label = { Text(bg.label) }
-                        )
+                BackgroundModeSelector(
+                    backgroundType = bgType,
+                    backgroundColor = bgColor,
+                    selectedBrushColor = 0xFFE04C8A.toInt(),
+                    onBackgroundChange = { newType, newColor ->
+                        bgType = newType
+                        bgColor = newColor
                     }
-                }
-
-                if (bgType == BackgroundType.COLOR) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            0xFFFFEEF6.toInt(),
-                            0xFFF2EAFF.toInt(),
-                            0xFFE4FAF3.toInt(),
-                            0xFFFFF7DC.toInt(),
-                            0xFF201929.toInt()
-                        ).forEach { c ->
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(c))
-                                    .border(
-                                        if (c == bgColor) 3.dp else 1.dp,
-                                        if (c == bgColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                        CircleShape
-                                    )
-                                    .clickable { bgColor = c }
-                            )
-                        }
-                    }
-                }
+                )
             }
         },
         confirmButton = {
@@ -972,10 +1383,13 @@ fun RemoveBackgroundDialog(
                         .fillMaxWidth()
                         .height(170.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFFE7DCE9))
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
+                    CheckerboardBackground(
+                        modifier = Modifier.fillMaxSize(),
+                        tileSizeDp = 8.dp
+                    )
                     val bmp = previewBitmap
                     if (bmp != null) {
                         Image(
@@ -1065,10 +1479,13 @@ fun ExtractLineartDialog(
                         .fillMaxWidth()
                         .height(170.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White)
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
+                    CheckerboardBackground(
+                        modifier = Modifier.fillMaxSize(),
+                        tileSizeDp = 8.dp
+                    )
                     val bmp = previewBitmap
                     if (bmp != null) {
                         Image(

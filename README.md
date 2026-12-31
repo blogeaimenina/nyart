@@ -4,6 +4,20 @@
 
 ---
 
+## 🆕 Novidades da v1.0.1 (`versionCode 2`)
+
+- **Camadas sempre visíveis na lateral direita** no tablet/paisagem (já abre visível ao iniciar o desenho) e botão grande e claro **`Camadas`** com ícone e contador em telas estreitas. Inclui botões explícitos **`+ Nova camada transparente`** e **`+ Nova camada colorida`**, miniaturas reais sobre **xadrez de transparência**, destaque de camada ativa e todas as ações (duplicar, excluir, subir/descer, olho, cadeado, opacidade, mesclar abaixo e achatar tudo).
+- **Barra inferior com 3 toques separados**: tocar no nome da ferramenta abre **Ferramentas/Opções**, tocar na espessura/cor abre **Cor & Pincel**, e tocar no nome da camada ativa **sempre abre Camadas**.
+- **Canetas bem visíveis + botão `Ferramentas`**: barra lateral esquerda sempre visível com ícone e nome em português de todas as 11 ferramentas, além do botão claro **`Ferramentas`** que exibe todas organizadas por categoria.
+- **Seção `Foto` sempre visível** (nunca escondida em menu): botões diretos com ícone e nome para **`Adicionar foto`** (Galeria), **`Câmera`**, **`Extrair linha`** e **`Remover fundo`**.
+- **Fundo transparente claro com xadrez**: 3 cartões visuais (**Transparente** com xadrez, **Branco** e **Colorido**) ao criar projeto novo e a qualquer momento dentro do editor; **PNG mantém transparência real** ao exportar/compartilhar, e **JPG avisa claramente** que preenche o fundo transparente de branco.
+- **Miniaturas desenhadas de verdade nas Formas**: grade visual exibindo linha, retângulo, círculo, triângulo, estrela e coração desenhados (refletindo contorno ou preenchimento).
+- **`Salvar como` com escolha de nome e formato**: escolha o nome e salve como **Projeto Nyart**, **PNG com transparência** ou **JPG** (usando o seletor nativo de arquivos `CreateDocument` no Android e download com nome/formato na Web).
+- **Espaçamento aprimorado** com respiro confortável entre botões/painéis e alvos de toque generosos no tablet.
+- **Correção de build no GitHub Actions**: adicionado `resValues = true` em `buildFeatures` no `app/build.gradle.kts` e aplicado o pacote completo de melhorias também na versão Web (`/web`).
+
+---
+
 ## ✨ Funcionalidades
 
 ### 🖌️ Ferramentas de Desenho

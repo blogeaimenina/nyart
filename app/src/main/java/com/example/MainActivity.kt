@@ -135,6 +135,39 @@ fun NyartRootApp() {
         galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
+    val createPngLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportImageToUri(uri, asJpg = false)
+        }
+    }
+
+    val createJpgLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportImageToUri(uri, asJpg = true)
+        }
+    }
+
+    fun launchSaveAsDocument(fileName: String, asJpg: Boolean) {
+        val safeBase = fileName.trim().ifEmpty { "Nyart" }
+            .replace(Regex("[^a-zA-Z0-9À-ÿ _-]"), "_")
+            .take(80)
+        if (asJpg) {
+            val full = if (safeBase.endsWith(".jpg", ignoreCase = true) || safeBase.endsWith(".jpeg", ignoreCase = true)) {
+                safeBase
+            } else {
+                "$safeBase.jpg"
+            }
+            createJpgLauncher.launch(full)
+        } else {
+            val full = if (safeBase.endsWith(".png", ignoreCase = true)) safeBase else "$safeBase.png"
+            createPngLauncher.launch(full)
+        }
+    }
+
     fun launchCamera(fromHome: Boolean) {
         importTargetIsHome = fromHome
         try {
@@ -221,6 +254,7 @@ fun NyartRootApp() {
                     onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
                     onPickGalleryImage = { launchGallery(fromHome = false) },
                     onCaptureCameraImage = { launchCamera(fromHome = false) },
+                    onSaveAsDocument = { fileName, asJpg -> launchSaveAsDocument(fileName, asJpg) },
                     onShareImage = {
                         viewModel.prepareShareIntent { shareIntent ->
                             context.startActivity(shareIntent)

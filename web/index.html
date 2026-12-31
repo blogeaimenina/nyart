@@ -3,26 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nyart Web — Ateliê de Pintura</title>
+  <title>Nyart Web v1.0.1 — Ateliê de Pintura</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- BARRA SUPERIOR -->
+    <!-- BARRA SUPERIOR PRINCIPAL -->
     <header class="topbar">
       <div class="brand-group">
         <div class="brand-badge" aria-hidden="true">🎨</div>
         <div>
           <strong class="brand-title">Nyart</strong>
-          <span class="brand-sub">Web Studio</span>
+          <span class="brand-sub">Web Studio v1.0.1</span>
         </div>
         <input id="projectNameInput" class="project-name-input" type="text" value="Meu Desenho" maxlength="100" aria-label="Nome do projeto" />
       </div>
 
       <div class="top-actions">
-        <button id="btnNewProject" class="btn-chip" title="Novo projeto">✨ Novo</button>
-        <button id="btnOpenProjects" class="btn-chip" title="Projetos salvos">📁 Projetos</button>
-        <button id="btnSaveProject" class="btn-chip primary" title="Salvar projeto">💾 Salvar</button>
+        <button id="btnNewProject" class="btn-chip" title="Criar novo desenho">✨ Novo</button>
+        <button id="btnOpenProjects" class="btn-chip" title="Abrir projetos salvos">📁 Projetos</button>
+        <button id="btnAllTools" class="btn-chip lilac" title="Ver todas as ferramentas organizadas">🖌️ Ferramentas</button>
         <div class="divider-v"></div>
         <button id="btnUndo" class="btn-icon" title="Desfazer (Ctrl+Z)">↩️</button>
         <button id="btnRedo" class="btn-icon" title="Refazer (Ctrl+Y)">↪️</button>
@@ -30,17 +30,12 @@
         <button id="btnZoomOut" class="btn-icon" title="Diminuir zoom">➖</button>
         <button id="btnZoomFit" class="btn-chip" title="Ajustar à tela"><span id="zoomLabel">100%</span></button>
         <button id="btnZoomIn" class="btn-icon" title="Aumentar zoom">➕</button>
-        <button id="btnLockZoom" class="btn-chip" title="Travar zoom/pan">🔓 Livre</button>
+        <button id="btnLockZoom" class="btn-chip" title="Travar zoom/pan">🔓 Travar zoom</button>
         <div class="divider-v"></div>
-        <button id="btnImportImg" class="btn-chip" title="Importar imagem como camada">🖼️ Importar</button>
-        <input id="fileImportImg" type="file" accept="image/*" hidden />
-        <button id="btnRemoveBg" class="btn-chip" title="Tirar fundo">✂️ Tirar fundo</button>
-        <button id="btnExtractLine" class="btn-chip" title="Extrair linha (Lineart)">🪄 Extrair linha</button>
-        <button id="btnClearLayer" class="btn-icon" title="Limpar camada atual">🧹</button>
-        <div class="divider-v"></div>
-        <button id="btnExportPng" class="btn-chip mint" title="Baixar PNG">PNG</button>
+        <button id="btnSaveProject" class="btn-chip" title="Salvar projeto rapidamente">💾 Salvar</button>
+        <button id="btnSaveAs" class="btn-chip primary" title="Escolher nome e formato (Projeto, PNG transparente ou JPG)">💾 Salvar como</button>
+        <button id="btnExportPng" class="btn-chip mint" title="Baixar PNG mantendo transparência">PNG</button>
         <button id="btnExportJpg" class="btn-chip" title="Baixar JPG">JPG</button>
-        <button id="btnExportNyart" class="btn-chip" title="Baixar arquivo .nyart.json">.nyart</button>
         <button id="btnImportNyart" class="btn-chip" title="Abrir arquivo .nyart.json">Abrir .nyart</button>
         <input id="fileImportNyart" type="file" accept=".json,.nyart.json" hidden />
         <div class="divider-v"></div>
@@ -49,21 +44,33 @@
       </div>
     </header>
 
+    <!-- SEÇÃO "FOTO" SEMPRE VISÍVEL (Adicionar foto, Câmera, Extrair linha, Remover fundo) -->
+    <nav class="photo-ribbon" aria-label="Ações de foto e recorte">
+      <span class="ribbon-title">📸 Foto:</span>
+      <button id="btnImportImg" class="btn-chip" title="Importar foto da galeria/computador como nova camada">🖼️ Adicionar foto</button>
+      <input id="fileImportImg" type="file" accept="image/*" hidden />
+      <button id="btnCameraImg" class="btn-chip" title="Capturar foto pela câmera">📷 Câmera</button>
+      <input id="fileCameraImg" type="file" accept="image/*" capture="environment" hidden />
+      <button id="btnExtractLine" class="btn-chip lilac" title="Extrair linhas escuras para pintar por baixo">🪄 Extrair linha</button>
+      <button id="btnRemoveBg" class="btn-chip lilac" title="Remover fundo da foto gerando transparência">✂️ Remover fundo</button>
+      <button id="btnClearLayer" class="btn-chip" title="Limpar camada atual">🧹 Limpar camada</button>
+    </nav>
+
     <!-- ÁREA PRINCIPAL -->
     <main class="workspace-grid">
-      <!-- BARRA DE FERRAMENTAS ESQUERDA -->
+      <!-- BARRA DE FERRAMENTAS ESQUERDA SEMPRE VISÍVEL -->
       <aside class="tool-rail" aria-label="Ferramentas de desenho">
         <button class="tool-btn active" data-tool="pen"><span>🖊️</span><small>Caneta</small></button>
         <button class="tool-btn" data-tool="pencil"><span>✏️</span><small>Lápis</small></button>
         <button class="tool-btn" data-tool="soft"><span>🖌️</span><small>Pincel</small></button>
         <button class="tool-btn" data-tool="marker"><span>🖍️</span><small>Marcador</small></button>
-        <button class="tool-btn" data-tool="airbrush"><span>💨</span><small>Spray</small></button>
+        <button class="tool-btn" data-tool="airbrush"><span>💨</span><small>Aerógrafo</small></button>
         <button class="tool-btn" data-tool="eraser"><span>🧽</span><small>Borracha</small></button>
         <button class="tool-btn" data-tool="bucket"><span>🪣</span><small>Balde</small></button>
-        <button class="tool-btn" data-tool="eyedropper"><span>💧</span><small>Gotas</small></button>
+        <button class="tool-btn" data-tool="eyedropper"><span>💧</span><small>Conta-gotas</small></button>
         <button class="tool-btn" data-tool="shape"><span>💖</span><small>Formas</small></button>
         <button class="tool-btn" data-tool="text"><span>🔤</span><small>Texto</small></button>
-        <button class="tool-btn" data-tool="sticker"><span>✨</span><small>Emojis</small></button>
+        <button class="tool-btn" data-tool="sticker"><span>✨</span><small>Adesivos</small></button>
       </aside>
 
       <!-- CANVAS CENTRAL -->
@@ -71,46 +78,70 @@
         <div id="canvasViewport" class="canvas-viewport">
           <canvas id="displayCanvas"></canvas>
         </div>
+
+        <!-- BARRA INFERIOR COM 3 TOQUES SEPARADOS: Ferramenta | Espessura/Cor | Camada -->
+        <div class="floating-status-bar" aria-label="Atalhos rápidos">
+          <button id="statusToolBtn" class="status-pill" title="Abrir todas as ferramentas">
+            <span id="statusToolLabel">🖊️ Caneta</span>
+          </button>
+          <button id="statusBrushBtn" class="status-pill" title="Ajustar cor e espessura do pincel">
+            <span id="statusColorDot" class="status-color-dot"></span>
+            <span id="statusBrushLabel">14px</span>
+          </button>
+          <button id="statusLayerBtn" class="status-pill active-layer-pill" title="Abrir painel de camadas">
+            <span>📚</span>
+            <span id="statusLayerLabel">Camada 1</span>
+          </button>
+        </div>
+
         <div id="statusToast" class="status-toast hidden"></div>
       </section>
 
-      <!-- PAINEL DIREITO (CORES, OPÇÕES & CAMADAS) -->
+      <!-- PAINEL DIREITO FIXO (CAMADAS, OPÇÕES & CORES) -->
       <aside class="side-panel">
-        <!-- Cores & Pincel -->
-        <section class="panel-card">
-          <div class="panel-header">
-            <h3>🎨 Cor & Pincel</h3>
-            <span id="brushSummary" class="badge">14 px • 100%</span>
-          </div>
-          <div class="color-row">
-            <input id="colorPicker" type="color" value="#e04c8a" aria-label="Escolher cor" />
-            <div id="swatchGrid" class="swatch-grid"></div>
-          </div>
-          <label class="slider-label">
-            <span>Espessura</span>
-            <span id="sizeVal">14 px</span>
-          </label>
-          <input id="brushSize" type="range" min="2" max="110" value="14" />
-          <label class="slider-label">
-            <span>Opacidade</span>
-            <span id="opacityVal">100%</span>
-          </label>
-          <input id="brushOpacity" type="range" min="5" max="100" value="100" />
-        </section>
-
-        <!-- Opções contextuais (Formas / Texto / Emojis) -->
+        <!-- Opções contextuais (Formas com miniaturas desenhadas / Texto / Adesivos) -->
         <section id="shapeOptions" class="panel-card hidden">
-          <div class="panel-header"><h3>💖 Formas</h3></div>
-          <div class="chip-row" id="shapeChips">
-            <button class="mini-chip active" data-shape="heart">Coração</button>
-            <button class="mini-chip" data-shape="star">Estrela</button>
-            <button class="mini-chip" data-shape="circle">Círculo</button>
-            <button class="mini-chip" data-shape="rect">Retângulo</button>
-            <button class="mini-chip" data-shape="triangle">Triângulo</button>
-            <button class="mini-chip" data-shape="line">Linha</button>
+          <div class="panel-header"><h3>💖 Formas (arraste na tela)</h3></div>
+          <div class="shape-thumb-grid" id="shapeChips">
+            <button class="shape-thumb-card" data-shape="line" type="button">
+              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
+                <line x1="7" y1="33" x2="33" y2="7" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" />
+              </svg>
+              <span>Linha</span>
+            </button>
+            <button class="shape-thumb-card" data-shape="rect" type="button">
+              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
+                <rect x="6" y="9" width="28" height="22" rx="2" stroke="currentColor" stroke-width="3" fill="none" />
+              </svg>
+              <span>Retângulo</span>
+            </button>
+            <button class="shape-thumb-card" data-shape="circle" type="button">
+              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
+                <circle cx="20" cy="20" r="13" stroke="currentColor" stroke-width="3" fill="none" />
+              </svg>
+              <span>Círculo</span>
+            </button>
+            <button class="shape-thumb-card" data-shape="triangle" type="button">
+              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
+                <polygon points="20,6 34,33 6,33" stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none" />
+              </svg>
+              <span>Triângulo</span>
+            </button>
+            <button class="shape-thumb-card" data-shape="star" type="button">
+              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
+                <polygon points="20,5 24.4,14.2 34.5,15.5 27.1,22.4 29,32.5 20,27.6 11,32.5 12.9,22.4 5.5,15.5 15.6,14.2" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" fill="none" />
+              </svg>
+              <span>Estrela</span>
+            </button>
+            <button class="shape-thumb-card active" data-shape="heart" type="button">
+              <svg viewBox="0 0 40 40" class="shape-svg" aria-hidden="true">
+                <path d="M20 34 C11 27, 5 21, 5 14 C5 9, 9 6, 13.5 6 C16.6 6, 18.8 7.8, 20 10.2 C21.2 7.8, 23.4 6, 26.5 6 C31 6, 35 9, 35 14 C35 21, 29 27, 20 34 Z" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" fill="none" />
+              </svg>
+              <span>Coração</span>
+            </button>
           </div>
           <label class="toggle-row">
-            <span>Preencher forma</span>
+            <span>Preencher forma (ou só contorno)</span>
             <input id="shapeFilled" type="checkbox" />
           </label>
         </section>
@@ -133,20 +164,21 @@
         </section>
 
         <section id="stickerOptions" class="panel-card hidden">
-          <div class="panel-header"><h3>✨ Emojis (clique na tela)</h3></div>
+          <div class="panel-header"><h3>✨ Adesivos (clique na tela)</h3></div>
           <label class="slider-label"><span>Tamanho</span><span id="stickerSizeVal">96 px</span></label>
           <input id="stickerSize" type="range" min="32" max="220" value="96" />
           <div id="stickerGrid" class="sticker-grid"></div>
         </section>
 
-        <!-- Camadas -->
-        <section class="panel-card layers-card">
+        <!-- CAMADAS NA LATERAL (SEMPRE VISÍVEIS!) -->
+        <section id="layersPanelCard" class="panel-card layers-card">
           <div class="panel-header">
             <h3>📚 Camadas (<span id="layerCount">1</span>)</h3>
-            <div class="row-gap">
-              <button id="btnAddLayer" class="mini-chip primary">+ Vazia</button>
-              <button id="btnAddColorLayer" class="mini-chip">+ Cor</button>
-            </div>
+          </div>
+
+          <div class="layer-add-stack">
+            <button id="btnAddLayer" class="btn-chip primary full-btn">+ Nova camada transparente</button>
+            <button id="btnAddColorLayer" class="btn-chip full-btn">+ Nova camada colorida</button>
           </div>
 
           <label class="slider-label">
@@ -162,26 +194,151 @@
 
           <div id="layerList" class="layer-list"></div>
 
-          <div class="bg-selector">
-            <small>Fundo:</small>
-            <select id="bgMode" class="text-field compact">
-              <option value="WHITE">Branco</option>
-              <option value="TRANSPARENT">Transparente</option>
-              <option value="COLOR">Colorido</option>
-            </select>
-            <input id="bgColorPicker" type="color" value="#ffeef6" />
+          <!-- FUNDO VISUAL (TRANSPARENTE XADREZ / BRANCO / COLORIDO) -->
+          <div class="bg-section">
+            <div class="panel-header">
+              <strong class="sub-heading">Fundo da página</strong>
+              <input id="bgColorPicker" type="color" value="#ffeef6" title="Cor do fundo" />
+            </div>
+            <div class="bg-cards-row" id="editorBgCards">
+              <button type="button" class="bg-card" data-bg="TRANSPARENT">
+                <span class="bg-preview checkerboard-bg"></span>
+                <small>Transparente</small>
+              </button>
+              <button type="button" class="bg-card active" data-bg="WHITE">
+                <span class="bg-preview white-bg"></span>
+                <small>Branco</small>
+              </button>
+              <button type="button" class="bg-card" data-bg="COLOR">
+                <span class="bg-preview color-bg" id="editorBgColorPreview"></span>
+                <small>Colorido</small>
+              </button>
+            </div>
           </div>
+        </section>
+
+        <!-- COR & PINCEL -->
+        <section id="colorPanelCard" class="panel-card">
+          <div class="panel-header">
+            <h3>🎨 Cor & Pincel</h3>
+            <span id="brushSummary" class="badge">14 px • 100%</span>
+          </div>
+          <div class="color-row">
+            <input id="colorPicker" type="color" value="#e04c8a" aria-label="Escolher cor" />
+            <div id="swatchGrid" class="swatch-grid"></div>
+          </div>
+          <label class="slider-label">
+            <span>Espessura</span>
+            <span id="sizeVal">14 px</span>
+          </label>
+          <input id="brushSize" type="range" min="2" max="110" value="14" />
+          <label class="slider-label">
+            <span>Opacidade</span>
+            <span id="opacityVal">100%</span>
+          </label>
+          <input id="brushOpacity" type="range" min="5" max="100" value="100" />
         </section>
       </aside>
     </main>
   </div>
 
+  <!-- MODAL: TODAS AS FERRAMENTAS -->
+  <dialog id="modalAllTools" class="nyart-modal wide">
+    <h2>🖌️ Todas as ferramentas</h2>
+    <p class="hint">Escolha uma ferramenta ou ação de foto com conforto.</p>
+
+    <div class="tools-group">
+      <h4>Canetas & Pincéis</h4>
+      <div class="tools-modal-grid">
+        <button class="tool-modal-card" data-pick-tool="pen"><span>🖊️</span><strong>Caneta</strong></button>
+        <button class="tool-modal-card" data-pick-tool="pencil"><span>✏️</span><strong>Lápis</strong></button>
+        <button class="tool-modal-card" data-pick-tool="soft"><span>🖌️</span><strong>Pincel</strong></button>
+        <button class="tool-modal-card" data-pick-tool="marker"><span>🖍️</span><strong>Marcador</strong></button>
+        <button class="tool-modal-card" data-pick-tool="airbrush"><span>💨</span><strong>Aerógrafo</strong></button>
+        <button class="tool-modal-card" data-pick-tool="eraser"><span>🧽</span><strong>Borracha</strong></button>
+      </div>
+    </div>
+
+    <div class="tools-group">
+      <h4>Pintura, Formas, Texto & Adesivos</h4>
+      <div class="tools-modal-grid">
+        <button class="tool-modal-card" data-pick-tool="bucket"><span>🪣</span><strong>Balde</strong></button>
+        <button class="tool-modal-card" data-pick-tool="eyedropper"><span>💧</span><strong>Conta-gotas</strong></button>
+        <button class="tool-modal-card" data-pick-tool="shape"><span>💖</span><strong>Formas</strong></button>
+        <button class="tool-modal-card" data-pick-tool="text"><span>🔤</span><strong>Texto</strong></button>
+        <button class="tool-modal-card" data-pick-tool="sticker"><span>✨</span><strong>Adesivos</strong></button>
+      </div>
+    </div>
+
+    <div class="tools-group">
+      <h4>Foto & Recorte</h4>
+      <div class="row-gap">
+        <button id="modalPickPhoto" class="btn-chip">🖼️ Adicionar foto</button>
+        <button id="modalPickCamera" class="btn-chip">📷 Câmera</button>
+        <button id="modalPickExtract" class="btn-chip lilac">🪄 Extrair linha</button>
+        <button id="modalPickRemoveBg" class="btn-chip lilac">✂️ Remover fundo</button>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-chip" data-close>Fechar</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL: SALVAR COMO (NOME + FORMATO) -->
+  <dialog id="modalSaveAs" class="nyart-modal">
+    <h2>💾 Salvar como</h2>
+    <label for="saveAsName">Nome do arquivo ou projeto</label>
+    <input id="saveAsName" class="text-field" value="Meu Desenho" maxlength="100" />
+
+    <label>Formato</label>
+    <div class="save-as-options" id="saveAsFormats">
+      <label class="format-radio-card">
+        <input type="radio" name="saveAsFormat" value="png" checked />
+        <div>
+          <strong>PNG (com transparência)</strong>
+          <small>Baixa imagem .png preservando fundo transparente real.</small>
+        </div>
+      </label>
+      <label class="format-radio-card">
+        <input type="radio" name="saveAsFormat" value="jpg" />
+        <div>
+          <strong>JPG (arquivo compacto)</strong>
+          <small>Baixa imagem .jpg (fundo transparente vira branco).</small>
+        </div>
+      </label>
+      <label class="format-radio-card">
+        <input type="radio" name="saveAsFormat" value="project" />
+        <div>
+          <strong>Projeto Nyart (local + nuvem)</strong>
+          <small>Salva com todas as camadas editáveis no navegador e nuvem.</small>
+        </div>
+      </label>
+      <label class="format-radio-card">
+        <input type="radio" name="saveAsFormat" value="nyartjson" />
+        <div>
+          <strong>Arquivo .nyart.json</strong>
+          <small>Baixa arquivo portátil com todas as camadas.</small>
+        </div>
+      </label>
+    </div>
+
+    <p id="saveAsJpgWarning" class="warning-banner hidden">
+      ⚠️ Seu desenho está com fundo transparente. O formato JPG preencherá o fundo de branco. Escolha PNG para manter transparência!
+    </p>
+
+    <div class="modal-actions">
+      <button class="btn-chip" data-close>Cancelar</button>
+      <button id="confirmSaveAs" class="btn-chip primary">Salvar agora</button>
+    </div>
+  </dialog>
+
   <!-- MODAL: NOVO PROJETO -->
   <dialog id="modalNewProject" class="nyart-modal">
     <h2>✨ Novo projeto</h2>
-    <label>Nome</label>
+    <label for="newProjName">Nome</label>
     <input id="newProjName" class="text-field" value="Meu Desenho" maxlength="100" />
-    <label>Tamanho da tela</label>
+    <label for="newProjPreset">Tamanho da tela</label>
     <select id="newProjPreset" class="text-field">
       <option value="1080x1080">Quadrado (1080 × 1080)</option>
       <option value="1080x1350">Retrato 4:5 (1080 × 1350)</option>
@@ -191,21 +348,34 @@
       <option value="1240x1754">Folha A4 (1240 × 1754)</option>
     </select>
     <label>Fundo inicial</label>
-    <select id="newProjBg" class="text-field">
-      <option value="WHITE">Branco</option>
-      <option value="TRANSPARENT">Transparente</option>
-      <option value="COLOR">Colorido</option>
-    </select>
+    <div class="bg-cards-row" id="newProjBgCards">
+      <button type="button" class="bg-card" data-new-bg="TRANSPARENT">
+        <span class="bg-preview checkerboard-bg"></span>
+        <small>Transparente</small>
+      </button>
+      <button type="button" class="bg-card active" data-new-bg="WHITE">
+        <span class="bg-preview white-bg"></span>
+        <small>Branco</small>
+      </button>
+      <button type="button" class="bg-card" data-new-bg="COLOR">
+        <span class="bg-preview color-bg" id="newProjBgColorPreview"></span>
+        <small>Colorido</small>
+      </button>
+    </div>
+    <div id="newProjColorRow" class="row-gap hidden" style="margin-top:8px;">
+      <small>Cor do fundo:</small>
+      <input id="newProjBgColor" type="color" value="#ffeef6" />
+    </div>
     <div class="modal-actions">
       <button class="btn-chip" data-close>Cancelar</button>
       <button id="confirmNewProj" class="btn-chip primary">Criar tela</button>
     </div>
   </dialog>
 
-  <!-- MODAL: TIRAR FUNDO -->
+  <!-- MODAL: REMOVER FUNDO -->
   <dialog id="modalRemoveBg" class="nyart-modal">
-    <h2>✂️ Tirar fundo</h2>
-    <p class="hint">Remove a cor de fundo a partir das bordas da camada ativa, gerando transparência.</p>
+    <h2>✂️ Remover fundo</h2>
+    <p class="hint">Remove a cor de fundo a partir das bordas da camada ativa, gerando transparência real.</p>
     <label class="slider-label"><span>Tolerância</span><span id="rmBgTolVal">38</span></label>
     <input id="rmBgTol" type="range" min="8" max="120" value="38" />
     <div class="modal-actions">

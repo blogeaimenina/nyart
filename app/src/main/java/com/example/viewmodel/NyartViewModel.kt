@@ -1271,6 +1271,71 @@ class NyartViewModel(
 
     // ==================== EXPORT & SHARE ====================
 
+    fun saveProjectAs(newName: String) {
+        val s = _editor.value
+        if (s.layers.isEmpty()) return
+        val clean = newName.trim().ifEmpty { "Sem título" }.take(100)
+        val isDifferentName = !clean.equals(s.projectName, ignoreCase = true)
+        val targetId = if (isDifferentName) {
+            "nyart_${UUID.randomUUID().toString().take(10)}"
+        } else {
+            s.projectId
+        }
+        val targetCreated = if (isDifferentName) System.currentTimeMillis() else s.createdAtMillis
+        _editor.update {
+            it.copy(
+                projectId = targetId,
+                projectName = clean,
+                createdAtMillis = targetCreated
+            )
+        }
+        saveCurrentProject(syncIfSignedIn = true, silent = false)
+    }
+
+    fun exportImageToUri(uri: Uri, asJpg: Boolean) {
+        val s = _editor.value
+        if (s.layers.isEmpty()) return
+        viewModelScope.launch {
+            _editor.update { it.copy(isBusy = true) }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val composite = DrawingEngine.compositeProject(
+                        layers = s.layers,
+                        width = s.canvasWidth,
+                        height = s.canvasHeight,
+                        backgroundType = s.backgroundType,
+                        backgroundColor = s.backgroundColor,
+                        forceOpaqueWhiteForJpg = asJpg
+                    )
+                    try {
+                        appContext.contentResolver.openOutputStream(uri)?.use { out ->
+                            val format = if (asJpg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
+                            val quality = if (asJpg) 94 else 100
+                            check(composite.compress(format, quality, out)) { "Falha ao gravar imagem." }
+                        } ?: error("Não foi possível abrir o local selecionado.")
+                    } finally {
+                        composite.recycle()
+                    }
+                }
+            }
+            _editor.update { it.copy(isBusy = false) }
+            result.fold(
+                onSuccess = {
+                    val ext = if (asJpg) "JPG" else "PNG"
+                    val extra = when {
+                        asJpg && s.backgroundType == BackgroundType.TRANSPARENT -> " (fundo transparente achatado em branco)"
+                        !asJpg && s.backgroundType == BackgroundType.TRANSPARENT -> " (com transparência preservada)"
+                        else -> ""
+                    }
+                    showMessage("Arquivo salvo em $ext$extra!")
+                },
+                onFailure = { err ->
+                    showMessage("Falha ao salvar arquivo: ${err.localizedMessage ?: "erro desconhecido"}")
+                }
+            )
+        }
+    }
+
     fun exportImage(asJpg: Boolean) {
         val s = _editor.value
         if (s.layers.isEmpty()) return
@@ -1293,7 +1358,12 @@ class NyartViewModel(
             result.fold(
                 onSuccess = { name ->
                     val ext = if (asJpg) "JPG" else "PNG"
-                    showMessage("Exportado em $ext para Galeria/Nyart ($name)!")
+                    val extra = when {
+                        asJpg && s.backgroundType == BackgroundType.TRANSPARENT -> " (fundo transparente achatado em branco)"
+                        !asJpg && s.backgroundType == BackgroundType.TRANSPARENT -> " (com transparência preservada)"
+                        else -> ""
+                    }
+                    showMessage("Exportado em $ext para Galeria/Nyart ($name)$extra!")
                 },
                 onFailure = { err ->
                     showMessage("Falha ao exportar: ${err.localizedMessage ?: "erro desconhecido"}")

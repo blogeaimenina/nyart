@@ -1076,6 +1076,7 @@ private fun QuickPill(
 
 
 
+
 @Composable
 fun EditorScreen(
     editorState: EditorUiState,
@@ -1086,7 +1087,7 @@ fun EditorScreen(
     onSaveAsDocument: (String, Boolean) -> Unit, onShareImage: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        EditorScreenContent(editorState, settings, viewModel, onBack, onPickGalleryImage, onSaveAsDocument)
+        EditorScreenContent(editorState, settings, isDarkTheme, viewModel, onBackHome, onOpenSettings, onPickGalleryImage, onCaptureCameraImage, onPickReferenceImage, onSaveAsDocument, onShareImage)
         NyartSidePanels(editorState, viewModel, onPickGalleryImage)
     }
 }

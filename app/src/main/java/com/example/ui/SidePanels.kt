@@ -118,7 +118,7 @@ fun NyartSidePanels(editorState: EditorUiState, viewModel: NyartViewModel, onPic
                         }
                         Text("Canetas e pinc\u00E9is \uD83D\uDC97", fontWeight = FontWeight.Bold, color = TintaRoxa, fontSize = 12.sp)
                         BrushStyle.entries.forEach { brush ->
-                            PilhaFofa(nomePincel(brush), editorState.brushStyle == brush) {
+                            PilhaFofa(nomePincel(brush), editorState.selectedBrush == brush) {
                                 viewModel.selectBrush(brush)
                                 viewModel.selectTool(ToolType.BRUSH)
                             }
@@ -133,7 +133,7 @@ fun NyartSidePanels(editorState: EditorUiState, viewModel: NyartViewModel, onPic
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             cores.forEach { cor ->
                                 Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(cor)
-                                    .border(if (editorState.selectedColor == cor) 3.dp else 1.dp, if (editorState.selectedColor == cor) RosaForte else Color(0xFFF9A8D4), CircleShape)
+                                    .border(if (editorState.selectedColor == cor.toArgb()) 3.dp else 1.dp, if (editorState.selectedColor == cor.toArgb()) RosaForte else Color(0xFFF9A8D4), CircleShape)
                                     .clickable { viewModel.selectColor(cor.toArgb()) })
                             }
                         }
@@ -194,7 +194,7 @@ fun NyartSidePanels(editorState: EditorUiState, viewModel: NyartViewModel, onPic
                                                     .clickable { viewModel.setLayerBackgroundColor(layer.id, cor.toArgb()) })
                                             }
                                         }
-                                        Button(onClick = { viewModel.addColoredLayer(editorState.selectedColor.toArgb()) },
+                                        Button(onClick = { viewModel.addColoredLayer(editorState.selectedColor) },
                                             colors = ButtonDefaults.buttonColors(containerColor = RosaForte), shape = RoundedCornerShape(12.dp),
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.fillMaxWidth()) {
                                             Text("+ Camada colorida", fontSize = 11.sp)

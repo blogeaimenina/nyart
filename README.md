@@ -1,48 +1,34 @@
-# Nyart v2.0.0 🎨✨
+# Nyart v2.1.0 🎨
 
-Estúdio de desenho e pintura **100% gratuito, leve e offline** para Android (otimizado para tablet **Redmi Pad 2** em paisagem e retrato) e navegador **Web/PC** (`/web`), com interface fofa e organizada em português (rosa, lilás e menta, modos claro e escuro).
+App de desenhar e pintar **grátis, leve e em português**, para Android e PC/web. Feito para ser simples de mexer: o desenho ocupa a tela e as ferramentas ficam **recolhidas na lateral** — só abrem quando tocas num ícone.
 
----
+## 📥 Baixar / abrir
 
-## ✨ Novidades da v2.0.0
+- **Android (APK):** https://github.com/blogeaimenina/nyart/releases/download/v2.1.0/Nyart-v2.1.0.apk
+- **PC / web:** https://blogeaimenina.github.io/nyart/
 
-### ✏️ Fluxo Principal: Foto → Extrair Desenho de Linha (Branco / Preto / Médio)
-- Ao adicionar uma foto da **Galeria** ou **Câmera**, o Nyart pergunta automaticamente: **"Extrair desenho de linha?"**.
-- Escolhendo **Sim**, abre a tela de extração ao vivo sobre xadrez transparente com **3 controles deslizantes**:
-  - **Branco** (diminua até o papel ficar branco puro/transparente),
-  - **Preto** (aumente se a linha estiver fraca),
-  - **Médio** (equilíbrio em ~50%).
-- Ao confirmar no botão **✓**:
-  1. Ficam **apenas as linhas pretas sobre fundo transparente** (papel removido) numa camada superior chamada **`Linha`**.
-  2. Uma camada transparente **`Pintura`** é criada e **selecionada automaticamente logo abaixo** da `Linha`, pronta para colorir sem pintar por cima do traço.
-  3. O **Balde Inteligente** já fica configurado para usar a **`Camada Linha como limite`**.
+## ✨ O que mudou na 2.1.0
 
-### 🖌️ 12 Pincéis com Miniatura Real do Traço + Borrachas + Formas Inteligentes
-- **12 pincéis**: Caneta de pena, Caneta digital, Lápis, Pincel macio, Pincel de óleo, Carvão, Giz, Marcador, Aerógrafo, Carimbo Coração, Carimbo Estrela e Carimbo Flor — cada um exibindo a **miniatura desenhada do próprio traço**.
-- **Borracha dura e suave** com controle real de **espessura** e **opacidade**.
-- **Estabilizador de traço ajustável (`0..10`)**.
-- **Formas Inteligentes (QuickShape)**: desenhe uma linha, círculo/elipse ou retângulo à mão livre e **segure a ponta parada por ~0,45s** para encaixar numa forma geométrica perfeita!
+- Menu e ferramentas recolhidos numa barrinha lateral; canvas livre, sem painéis sempre abertos a ocupar a tela.
+- **Camadas claras:** botões grandes **➕ Camada nova**, **➕ Adicionar outra camada**, **🖼️ Adicionar foto** e **🗑️ Excluir camada**; miniatura de cada camada, 👁️ mostrar/ocultar, 🔒 trancar, opacidade, subir/descer, duplicar, juntar e fundo **branco / transparente / colorido**.
+- **Ferramentas:** pincel, lápis de esboço, borracha, balde/tinteiro, conta-gotas, borrar, desfoque, varinha, laço, transformar, filtro, caneta especial, vetor/formas, texto, divisor de quadros e tela (enquadrar, espelhar, rodar, tamanhos).
+- **26 pincéis** com miniatura do traço, por categorias (Lápis, Caneta, Pintura, Aquarela, Especial), com espessura, opacidade, estabilizador e ponta no início/fim do traço.
+- **Aprender a desenhar:** estabilizador, camada de esboço leve, simetria (vertical, horizontal, as duas, radial), régua reta, grade, referência flutuante, extrair linha **Branco / Preto / Médio**, **Linha acima / Pintura abaixo** e balde que **para na linha**.
+- **Menu:** desenho novo, guardar, salvar foto PNG, salvar como, adicionar foto, duplicar, excluir, meus desenhos, desfazer/refazer e zoom de pinça com 2 dedos.
 
-### 🧰 13 Ferramentas + Estúdio Completo para Pintar e Aprender a Desenhar
-- **Pincel, Borracha, Borrar (esfumar), Desfoque, Balde Inteligente** (`Camada Linha como limite` / `Todas as camadas` / `Só camada atual`), **Conta-gotas, Varinha Mágica, Laço, Transformar camada** (mover, escalar e girar com prévia ao vivo + ✓/✕), **Texto** (fontes variadas, negrito/itálico e **contorno**), **Formas** (7 miniaturas desenhadas: Linha, Retângulo, Elipse, Triângulo, Estrela, Coração e Seta), **Adesivos** e **Molduras/Quadrinhos** (5 estilos com miniaturas).
-- **Janela de Referência Flutuante**: abra uma imagem de referência arrastável para copiar/estudar **sem entrar na arte exportada**, com zoom, espelhar, modo **Preto e Branco** (estudo de luz/sombra) e **conta-gotas direto na referência**.
-- **Réguas & Simetria**: Espelho H, Espelho V, Espelho 4×, Radial 6×, Radial 8× e Régua Reta.
-- **Filtros ao vivo**: Extrair linha, Brilho/Contraste/Saturação/Matiz, Desfoque, Contorno, Pixelizar, Remover fundo e Inverter cores.
-- **Tela**: Redimensionar (largura × altura personalizada), girar ±90° e espelhar a tela inteira.
+## ☁️ Nuvem — estado honesto
 
-### 📚 Camadas Completas + Transparência e Opacidade em Tudo
-- Painel de **Camadas sempre visível na lateral direita** em tablets/paisagem (e botão claro **Camadas** em telas estreitas).
-- **Travar camada** (cadeado), **Bloqueio Alfa (`α Lock`)**, **Recorte / Clipping (`↴`)**, **6 modos de mistura** (`Normal`, `Multiplicar`, `Clarear (Tela)`, `Sobrepor`, `Escurecer`, `Iluminar`), opacidade, reordenar subir/descer, duplicar, importar foto, espelhar H/V, inverter, transformar, mesclar, achatar, limpar e excluir.
-- **Fundo Transparente (xadrez), Branco ou Colorido** ao criar e a qualquer momento no editor; exportação **PNG preserva transparência real**.
+**A nuvem NÃO sincroniza ainda.** Não há projeto Firebase ligado ao app: falta criar o projeto gratuito, ativar login e base de dados, pôr a configuração (`google-services.json` / config web) e as regras de segurança. Sem isso, nada é enviado para a internet.
 
-### ☰ Menu Organizado & Desfazer/Refazer na Barra Principal
-- **Desfazer** e **Refazer** grandes e sempre visíveis na barra principal.
-- **Menu organizado** com: **Guardar imagem (PNG transparente / JPG)**, **Salvar**, **Salvar como...** (com nome e formato escolhidos), **Adicionar foto (Galeria/Câmera)**, **Duplicar projeto**, **Excluir projeto**, **Janela de Referência**, **Tela** e **Configurações**.
+Por agora, os desenhos guardam **neste aparelho/navegador** e há **exportar/importar cópia de segurança** em ficheiro no menu.
 
----
+## ⚠️ Limites honestos
 
-## 📦 Build Android e Web
+- Palma da mão: se uma caneta for detetada, toques de um dedo são ignorados. Sem caneta, o aparelho não distingue palma de dedo — não é rejeição de palma profissional.
+- Vetor são formas simples (linha, retângulo, estrela…), não curvas editáveis ponto a ponto.
+- Limpar os dados do app/navegador pode apagar desenhos guardados: exporta cópia ou foto PNG.
+- **Não foi testado no tablet da Tanny.**
 
-- **Android (`com.nyart.app`, `versionName 2.0.0`, `versionCode 3`)**: compatível com instalação por cima da `v1.0.1` usando a mesma assinatura debug.
-- **GitHub Actions**: tags `v*` geram o APK `Nyart-vX.Y.Z.apk` e criam a Release; o workflow de Pages publica a pasta `/web`.
-- **Versão Web/PC**: abra `/web/index.html` ou acesse via GitHub Pages.
+## 🛠️ Como é feito
+
+Um único ficheiro leve (`web/index.html`) serve a versão web/PC e vai dentro do APK Android. Publicação automática e gratuita com GitHub Actions + GitHub Pages. Sem nada pago.

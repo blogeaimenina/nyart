@@ -58,7 +58,7 @@ jobs:
           # Painel original intacto; laterais recolhíveis por cima, em arquivo novo
           ed = root/'app/src/main/java/com/example/ui/EditorScreen.kt'
           e = ed.read_text()
-          e = e.split(chr(10)+'@Composable'+chr(10)+'fun EditorScreen(')[0] if 'fun EditorScreenContent(' in e else e           if True:
+          if True: e = e.split(chr(10)+'@Composable'+chr(10)+'fun EditorScreen(')[0] if 'fun EditorScreenContent(' in e else e
               e = e.replace('fun EditorScreen(', 'fun EditorScreenContent(', 1)
               e += '''
 

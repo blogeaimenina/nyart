@@ -108,9 +108,9 @@ jobs:
           python3 - <<'PY'
           from playwright.sync_api import sync_playwright
           with sync_playwright() as p:
-              b=p.chromium.launch()
-              ctx=b.new_context(viewport={'width':412,'height':915}, has_touch=True, is_mobile=True, user_agent='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36')
-              pg=ctx.new_page(); pg.goto('http://127.0.0.1:8765/', wait_until='networkidle'); pg.wait_for_timeout(1500)
+              b=p.chromium.launch(args=['--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-software-rasterizer'])
+              ctx=b.new_context(viewport={'width':360,'height':740}, has_touch=True, is_mobile=True, user_agent='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36')
+              pg=ctx.new_page(); pg.goto('http://127.0.0.1:8765/', wait_until='commit'); pg.wait_for_timeout(1500)
               novo=pg.get_by_text('Novo desenho')
               if novo.count() and novo.first.is_visible(): novo.first.click(); pg.wait_for_timeout(1500)
               pg.wait_for_selector('#toolRail button')

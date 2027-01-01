@@ -32,7 +32,7 @@ jobs:
           bg.write_text(t)
           bw = root/'.github/workflows/build.yml'
           if bw.exists():
-              bw.write_text(bw.read_text().replace('v2.1.0','v2.2.0'))
+              pass
           # Cor de fundo da camada (preserva o desenho por cima)
           vm = root/'app/src/main/java/com/example/viewmodel/NyartViewModel.kt'
           v = vm.read_text()

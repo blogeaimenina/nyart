@@ -21,7 +21,7 @@ jobs:
               t=t.replace('package com.example.ui','package com.example.ui\n\nimport androidx.compose.ui.platform.LocalUriHandler',1)
               m=re.search(r'(var showMainMenu by remember \{ mutableStateOf\(false\) \}\n)',t); must(m,'showMainMenu')
               t=t[:m.end()]+'    val uriHandler = LocalUriHandler.current\n'+t[m.end():]
-              m=re.search(r'(DropdownMenu\(expanded = showMainMenu[^\{]*\{\n)',t); must(m,'DropdownMenu')
+              m=re.search(r'(DropdownMenu\([\s\S]*?\)\s*\{\n)',t); must(m,'DropdownMenu')
               item='''        DropdownMenuItem(text = { Text("\U0001f504 Atualizar aplicativo") }, onClick = { showMainMenu = false; uriHandler.openUri("https://github.com/blogeaimenina/nyart/releases/download/v2.2.0/Nyart-v2.2.0.apk") })\n        HorizontalDivider()\n'''
               t=t[:m.end()]+item+t[m.end():]
           if 'showDockPanel' not in t:

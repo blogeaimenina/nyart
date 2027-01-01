@@ -2,7 +2,7 @@
 
 Design anterior bonitinho rosa/roxo de volta (painel como estava), com laterais recolhíveis de ferramentas e de camadas em miniatura, cor de fundo da camada, + camada, cadeado, opacidade, excluir, adicionar foto com extrair linhas (pintar na camada de baixo), olhinho, pincel/lápis/tinteiro/borracha e vários tipos de caneta, espessura/opacidade/cor e botão Atualizar app dentro do app.
 
-Nuvem honesta: sem conta/servidor próprio; desenhos ficam no aparelho e o backup/compartilhar usa os arquivos e apps que você escolher. Atualizar abre a página da versão mais nova e o Android confirma a instalação.
+Nuvem honesta: os desenhos ficam no aparelho; a sincronização em nuvem (Firebase) só funciona quando configurada e com login, senão tudo continua local. Backup/compartilhar usa os arquivos e apps que você escolher. Atualizar abre a página da versão mais nova e o Android confirma a instalação.
 
 ---
 
@@ -12,7 +12,7 @@ App de desenhar e pintar **grátis, leve e em português**, para Android e PC/we
 
 ## 📥 Baixar / abrir
 
-- **Android (APK):** https://github.com/blogeaimenina/nyart/releases/download/v2.1.0/Nyart-v2.1.0.apk
+- **Android (APK):** https://github.com/blogeaimenina/nyart/releases/download/v2.2.0/Nyart-v2.2.0.apk
 - **PC / web:** https://blogeaimenina.github.io/nyart/
 
 ## ✨ O que mudou na 2.1.0

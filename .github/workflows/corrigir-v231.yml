@@ -102,7 +102,7 @@ jobs:
       - name: Testar fluxo Android 412x915 toque
         run: |
           pip install -q playwright
-          python -m playwright install --with-deps firefox
+          python -m playwright install firefox
           (cd web && python3 -m http.server 8765 &)
           sleep 2
           python3 - <<'PY'

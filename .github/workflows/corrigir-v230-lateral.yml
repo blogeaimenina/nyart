@@ -1,0 +1,149 @@
+name: Corrigir v2.3.0 - tipos ao lado da ferramenta na lateral
+on:
+  push:
+    paths: ['.github/workflows/corrigir-v230-lateral.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  corrigir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar correcao
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          def ler(p):
+              f=pathlib.Path(p); return f.read_text(encoding='utf-8') if f.exists() else ''
+          def gravar(p,t): pathlib.Path(p).write_text(t,encoding='utf-8')
+          # versao nova no menu, README, APK e link plain (mesmo endereco)
+          for p in ['web/index.html','web/app.js','README.md','.github/workflows/build.yml','app/build.gradle']:
+              t=ler(p)
+              if t: gravar(p,t.replace('2.2.0','2.3.0').replace('versionCode 22','versionCode 23'))
+          html=ler('web/index.html')
+          html=html.replace('href="style.css"','href="style.css?v=2.3.0"').replace('src="app.js"','src="app.js?v=2.3.0"')
+          if 'menuToolTypes' not in html:
+              item='<button class="menu-item" id="menuToolTypes">🖌️ Tipos da ferramenta</button>\n            '
+              if 'id="menuHelp"' in html:
+                  i=html.rfind('<button',0,html.index('id="menuHelp"'))
+                  html=html[:i]+item+html[i:]
+          gravar('web/index.html',html)
+          css=ler('web/style.css')
+          if 'nyartToolFlyout' not in css:
+              css+=r'''
+          /* nyartToolFlyout v2.3.0 - tipos ao lado da ferramenta, rosinha, camadas escondidas */
+          #rightDock:not(.open):not(.mobile-open){display:none!important}
+          .tool-btn{position:relative}
+          .tool-btn.has-types::after{content:'›';position:absolute;right:1px;top:50%;transform:translateY(-50%);font-size:15px;font-weight:900;color:#ff7eb6;pointer-events:none}
+          .tool-btn.flyout-open{background:linear-gradient(135deg,#ff9ec7,#ff5fa2)!important;color:#fff!important;box-shadow:0 6px 16px rgba(255,95,162,.45)}
+          #toolFlyout{position:fixed;z-index:90;width:min(302px,calc(100vw - 112px));max-height:calc(100dvh - 148px);overflow:auto;background:linear-gradient(160deg,#fff7fb,#ffe4f1);border:2px solid #ffb3d1;border-radius:20px;box-shadow:0 16px 38px rgba(214,51,132,.30);padding:12px;color:#7a1f4d;font-family:inherit;animation:flyPop .16s ease-out}
+          #toolFlyout[hidden]{display:none!important}
+          @keyframes flyPop{from{opacity:0;transform:translateX(-8px) scale(.97)}to{opacity:1;transform:none}}
+          .fly-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+          .fly-head b{flex:1;font-size:15px;color:#d63384}
+          .fly-close{border:0;width:30px;height:30px;border-radius:50%;background:#fff;color:#d63384;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 2px 8px rgba(214,51,132,.22)}
+          .fly-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+          #toolFlyout[data-tool=sticker] .fly-grid{grid-template-columns:repeat(6,1fr)}
+          #toolFlyout[data-tool=shape] .fly-grid,#toolFlyout[data-tool=frame] .fly-grid,#toolFlyout[data-tool=bucket] .fly-grid{grid-template-columns:repeat(3,1fr)}
+          .fly-btn{border:2px solid #ffd0e3;background:#fff;border-radius:14px;padding:9px 6px;color:#7a1f4d;font:inherit;font-size:13px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center}
+          .fly-btn:hover{border-color:#ff8fbf;background:#fff0f7}
+          .fly-btn.active{background:linear-gradient(135deg,#ff8fbf,#ff4f9a);border-color:#ff4f9a;color:#fff;box-shadow:0 6px 14px rgba(255,79,154,.38)}
+          #toolFlyout[data-tool=sticker] .fly-btn{min-height:42px;font-size:20px;padding:5px 2px}
+          .fly-note{font-size:13px;line-height:1.45;background:#fff;border:2px dashed #ffb3d1;border-radius:14px;padding:10px}
+          .fly-sliders{margin-top:12px;background:#fff;border:2px solid #ffd0e3;border-radius:14px;padding:10px}
+          .fly-sliders label{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#d63384;margin:6px 0 2px}
+          .fly-sliders input{width:100%;accent-color:#ff4f9a}
+          .fly-extra{margin-top:10px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+          .fly-extra .fly-btn{min-height:44px}
+          @media (max-width:640px){#toolFlyout{width:min(272px,calc(100vw - 100px))}}
+          '''
+              gravar('web/style.css',css)
+          js=ler('web/app.js')
+          if 'nyartToolFlyout' not in js:
+              js+=r'''
+          /* nyartToolFlyout v2.3.0: clicar na ferramenta da lateral abre os tipos AO LADO dela (nao so embaixo). Rosinha; camadas continuam escondidas. */
+          (function(){
+            var MAP={
+              brush:{t:'🖌️ Tipos de pincel e lápis',sel:'#dockBrushes .brush-btn',sliders:1},
+              eraser:{t:'🧽 Tipos de borracha',sel:'#eraserModeGroup .ref-btn',sliders:1},
+              smudge:{t:'👆 Esfumar',sliders:1,note:'Arraste sobre a pintura para esfumar. Ajuste tamanho e forca aqui do lado.'},
+              blur:{t:'💧 Desfoque',sliders:1,note:'Pinte sobre a area para desfocar. Ajuste tamanho e forca aqui do lado.'},
+              bucket:{t:'🪣 Tipos de preenchimento',sel:'#fillModeGroup .ref-btn'},
+              eyedropper:{t:'💉 Conta-gotas',note:'Toque numa cor da tela para pegar essa cor.'},
+              wand:{t:'🪄 Varinha magica',sel:'#selectModeGroup .ref-btn',note:'Toque numa area para selecionar pela cor parecida.'},
+              lasso:{t:'➰ Laco',sel:'#selectModeGroup .ref-btn',note:'Desenhe ao redor da area que quer selecionar.'},
+              transform:{t:'🔄 Transformar camada',extra:[['↻ Girar 90°','#btnRotate90'],['↔ Espelhar H','#btnFlipH'],['↕ Espelhar V','#btnFlipV']]},
+              text:{t:'🔤 Tipos de letra',sel:'#fontList .font-btn',extra:[['＋ Adicionar texto','#btnAddText']]},
+              shape:{t:'⬜ Tipos de forma',sel:'#shapeGrid .shape-btn'},
+              sticker:{t:'⭐ Adesivos',sel:'#stickerGrid .sticker-btn'},
+              frame:{t:'🖼️ Tipos de moldura',sel:'#frameGrid .frame-btn'}
+            };
+            var fly=document.createElement('div');fly.id='toolFlyout';fly.hidden=true;fly.setAttribute('role','dialog');fly.setAttribute('aria-label','Tipos da ferramenta');document.body.appendChild(fly);
+            var aberto=null,ancora=null;
+            function dockEscondido(){var d=document.getElementById('rightDock');if(d)d.classList.remove('open','mobile-open');}
+            function fechar(){fly.hidden=true;aberto=null;document.querySelectorAll('.tool-btn.flyout-open').forEach(function(b){b.classList.remove('flyout-open');b.setAttribute('aria-expanded','false');});}
+            function posicionar(){
+              if(!ancora||fly.hidden)return;
+              var rail=document.getElementById('toolRail'),rr=rail?rail.getBoundingClientRect():ancora.getBoundingClientRect(),br=ancora.getBoundingClientRect();
+              fly.style.left=Math.min(rr.right+8,window.innerWidth-120)+'px';
+              var maxTop=Math.max(60,window.innerHeight-fly.offsetHeight-82);
+              fly.style.top=Math.max(60,Math.min(br.top,maxTop))+'px';
+            }
+            function slider(rotulo,origem){
+              var wrap=document.createElement('div');var o=document.querySelector(origem);if(!o)return wrap;
+              var lab=document.createElement('label');lab.innerHTML='<span>'+rotulo+'</span><span>'+o.value+'</span>';
+              var inp=document.createElement('input');inp.type='range';inp.min=o.min;inp.max=o.max;inp.step=o.step||1;inp.value=o.value;inp.setAttribute('aria-label',rotulo);
+              inp.addEventListener('input',function(){o.value=inp.value;o.dispatchEvent(new Event('input',{bubbles:true}));lab.lastChild.textContent=inp.value;});
+              wrap.appendChild(lab);wrap.appendChild(inp);return wrap;
+            }
+            function abrir(tool,btn){
+              var cfg=MAP[tool];if(!cfg||!btn){fechar();return;}
+              dockEscondido();
+              aberto=tool;ancora=btn;fly.dataset.tool=tool;fly.innerHTML='';
+              var head=document.createElement('div');head.className='fly-head';
+              var tit=document.createElement('b');tit.textContent=cfg.t;head.appendChild(tit);
+              var x=document.createElement('button');x.className='fly-close';x.type='button';x.textContent='✕';x.setAttribute('aria-label','Fechar tipos');x.addEventListener('click',fechar);head.appendChild(x);fly.appendChild(head);
+              if(cfg.sel){
+                var grid=document.createElement('div');grid.className='fly-grid';
+                document.querySelectorAll(cfg.sel).forEach(function(orig){
+                  var b=document.createElement('button');b.type='button';b.className='fly-btn'+(orig.classList.contains('active')?' active':'');
+                  b.innerHTML=orig.innerHTML;b.title=orig.title||orig.textContent.trim();b.setAttribute('aria-pressed',orig.classList.contains('active'));
+                  b.addEventListener('click',function(){orig.click();setTimeout(function(){grid.querySelectorAll('.fly-btn').forEach(function(fb,i){var oo=document.querySelectorAll(cfg.sel)[i];var on=!!(oo&&oo.classList.contains('active'));fb.classList.toggle('active',on);fb.setAttribute('aria-pressed',on);});},0);});
+                  grid.appendChild(b);
+                });
+                if(grid.children.length)fly.appendChild(grid);
+              }
+              if(cfg.note){var n=document.createElement('div');n.className='fly-note';n.textContent=cfg.note;fly.appendChild(n);}
+              if(cfg.extra){var ex=document.createElement('div');ex.className='fly-extra';cfg.extra.forEach(function(pair){var b=document.createElement('button');b.type='button';b.className='fly-btn';b.textContent=pair[0];b.addEventListener('click',function(){var o=document.querySelector(pair[1]);if(o)o.click();});ex.appendChild(b);});fly.appendChild(ex);}
+              if(cfg.sliders){var sl=document.createElement('div');sl.className='fly-sliders';sl.appendChild(slider('Tamanho','#sizeRange'));sl.appendChild(slider('Opacidade / forca','#opacityRange'));fly.appendChild(sl);}
+              document.querySelectorAll('.tool-btn').forEach(function(b){b.classList.toggle('flyout-open',b===btn);b.setAttribute('aria-expanded',b===btn?'true':'false');});
+              fly.hidden=false;posicionar();
+            }
+            document.querySelectorAll('#toolRail .tool-btn').forEach(function(btn){
+              if(MAP[btn.dataset.tool]){btn.classList.add('has-types');btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-expanded','false');}
+            });
+            document.addEventListener('click',function(e){
+              var btn=e.target.closest?e.target.closest('#toolRail .tool-btn'):null;
+              if(btn&&MAP[btn.dataset.tool]){if(aberto===btn.dataset.tool&&!fly.hidden)fechar();else setTimeout(function(){abrir(btn.dataset.tool,btn);},0);return;}
+              if(!fly.hidden&&!(e.target.closest&&e.target.closest('#toolFlyout')))fechar();
+            });
+            document.addEventListener('keydown',function(e){if(e.key==='Escape')fechar();});
+            window.addEventListener('resize',posicionar);
+            var rail=document.getElementById('toolRail');if(rail)rail.addEventListener('scroll',posicionar,{passive:true});
+            var menuBtn=document.getElementById('menuToolTypes');
+            if(menuBtn)menuBtn.addEventListener('click',function(){var dd=document.getElementById('menuDropdown');if(dd)dd.classList.remove('open');var tool=(window.S&&S.tool)||'brush';var btn=document.querySelector('#toolRail .tool-btn[data-tool="'+tool+'"]')||document.querySelector('#toolRail .tool-btn');if(btn)abrir(btn.dataset.tool,btn);});
+            var bt=document.getElementById('bottomToolBtn');if(bt)bt.title='Tipos da ferramenta (tambem abre ao lado da ferramenta na lateral)';
+            dockEscondido();
+          })();
+          '''
+              gravar('web/app.js',js)
+          print('ok v2.3.0 lateral')
+          PY
+      - name: Commit
+        run: |
+          git config user.name "nyart-bot"
+          git config user.email "nyart-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Nyart v2.3.0: tipos ao lado da ferramenta na lateral, rosinha, camadas escondidas, menu atualizado"
+          git push

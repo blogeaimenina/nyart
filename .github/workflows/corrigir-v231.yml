@@ -1,0 +1,143 @@
+name: Corrigir pinceis v2.3.1
+on:
+  push:
+    paths: ['.github/workflows/corrigir-v231.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  corrigir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar correcao v2.3.1
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          idx = pathlib.Path('web/index.html'); s = idx.read_text()
+          s = s.replace('2.3.0', '2.3.1')
+          s = re.sub(r'style\.css(\?v=[^"\']*)?', 'style.css?v=231', s)
+          s = re.sub(r'app\.js(\?v=[^"\']*)?', 'app.js?v=231', s)
+          idx.write_text(s)
+          css = pathlib.Path('web/style.css'); c = css.read_text()
+          if 'NYART231' not in c:
+              c += '''
+          /* NYART231 painel direito escondido; tipos colados na esquerda; tela toda */
+          html,body{height:100dvh}
+          .stage,#stage{flex:1 1 auto;min-height:0;width:100%}
+          #canvasStage{flex:1 1 auto;min-width:0;min-height:0}
+          #rightDock{display:none!important;transform:translateX(105%)!important}
+          #rightDock.ny-open{display:flex!important;transform:none!important;position:fixed;right:0;top:52px;bottom:0;z-index:85;width:min(320px,88vw)}
+          #toolFlyout{display:none!important}
+          #nyBrushFlyout{position:fixed;z-index:95;background:#fff;border:2px solid #f3c6dd;border-radius:18px;box-shadow:0 16px 44px rgba(90,40,80,.28);padding:10px;overflow:auto}
+          #nyBrushFlyout[hidden]{display:none!important}
+          .ny-fly-head{display:flex;justify-content:space-between;align-items:center;padding:2px 2px 8px;color:#7a3b63;font-size:15px}
+          .ny-fly-x{border:0;background:#ffe7f2;border-radius:999px;width:34px;height:34px;font-size:15px}
+          @media(max-width:900px){#toolRail{width:58px;flex:0 0 58px}#nyBrushFlyout{left:64px}}
+          '''
+              css.write_text(c)
+          js = pathlib.Path('web/app.js'); j = js.read_text()
+          if 'NYART231' not in j:
+              j += '''
+          ;/* NYART231 clicar Pincel na esquerda abre tipos colados nela; direito so Cores/Camadas */
+          (function(){
+           if(window.__ny231) return; window.__ny231=1;
+           var dock=null, fly=null, aberto=null;
+           var MAP=[['Pincel','brushes','Tipos de pincel'],['Borracha','brushes','Borracha'],['Esfumar','brushes','Esfumar'],['Desfoque','brushes','Desfoque'],['Linha','options','Linha'],['Forma','options','Forma'],['Preencher','options','Preencher'],['Texto','options','Texto'],['Mover','options','Mover'],['Conta-gotas','options','Conta-gotas']];
+           function $(i){return document.getElementById(i);}
+           function esconderDock(){if(dock){dock.classList.remove('open','mobile-open','ny-open');dock.setAttribute('aria-hidden','true');}}
+           function mostrarDock(){if(dock){dock.classList.remove('open','mobile-open');dock.classList.add('ny-open');dock.removeAttribute('aria-hidden');}}
+           function fecharFly(){if(fly)fly.hidden=true;aberto=null;}
+           function infoDe(btn){var t=(btn&&btn.textContent)||'';for(var i=0;i<MAP.length;i++)if(t.indexOf(MAP[i][0])>-1)return MAP[i];return null;}
+           function abrir(info,btn){
+             if(!fly||!info)return;
+             if(aberto===info[0]&&!fly.hidden){fecharFly();esconderDock();return;}
+             aberto=info[0];
+             var src=$(info[1]==='brushes'?'dockBrushes':'dockOptions');
+             fly.innerHTML='<div class="ny-fly-head"><strong>'+info[2]+'</strong><button type="button" class="ny-fly-x" aria-label="Fechar">X</button></div><div class="ny-fly-body"></div>';
+             var body=fly.querySelector('.ny-fly-body'); if(src)body.innerHTML=src.innerHTML;
+             var SEL='button,.brush-card,input,select'; var orig=src?src.querySelectorAll(SEL):[];
+             fly.querySelectorAll(SEL).forEach(function(el,idx){var o=orig[idx];if(!o)return;
+               if(el.tagName==='INPUT'||el.tagName==='SELECT'){el.value=o.value;el.addEventListener('input',function(){o.value=el.value;o.dispatchEvent(new Event('input',{bubbles:true}));o.dispatchEvent(new Event('change',{bubbles:true}));});}
+               else el.addEventListener('click',function(ev){ev.stopPropagation();o.click();if(el.classList.contains('brush-card')||(el.closest&&el.closest('.brush-card'))){setTimeout(function(){fecharFly();esconderDock();},60);}else{setTimeout(function(){if(aberto){aberto=null;abrir(info,btn);}},80);}});});
+             fly.querySelector('.ny-fly-x').addEventListener('click',function(ev){ev.stopPropagation();fecharFly();});
+             fly.hidden=false;
+             var rail=$('toolRail'),rr=rail?rail.getBoundingClientRect():{right:58,top:52};
+             var br=btn?btn.getBoundingClientRect():{top:rr.top+8};
+             var left=Math.round(rr.right+6); fly.style.left=left+'px';
+             fly.style.width=Math.min(304,Math.max(210,window.innerWidth-left-8))+'px';
+             var top=Math.max(56,Math.min(br.top,window.innerHeight-200)); fly.style.top=top+'px';
+             fly.style.maxHeight=Math.max(220,window.innerHeight-top-76)+'px'; esconderDock();
+           }
+           function init(){
+             dock=$('rightDock');if(!dock)return;
+             var old=$('toolFlyout');if(old)old.remove();
+             fly=document.createElement('section');fly.id='nyBrushFlyout';fly.hidden=true;document.body.appendChild(fly);
+             esconderDock();setTimeout(esconderDock,300);setTimeout(esconderDock,1200);
+             new MutationObserver(function(){if(dock.classList.contains('open')||dock.classList.contains('mobile-open')){dock.classList.remove('open','mobile-open');if(!dock.classList.contains('ny-open'))dock.setAttribute('aria-hidden','true');}}).observe(dock,{attributes:true,attributeFilter:['class']});
+             document.addEventListener('click',function(ev){var t=ev.target;
+               var railBtn=t.closest?t.closest('#toolRail .tool-btn, #toolRail button'):null;
+               if(railBtn){var info=infoDe(railBtn);if(info)setTimeout(function(){abrir(info,railBtn);},0);else{fecharFly();esconderDock();}return;}
+               if(t.closest&&t.closest('#bottomToolBtn')){ev.preventDefault();ev.stopPropagation();var active=document.querySelector('#toolRail .tool-btn.active');var info2=(active&&infoDe(active))||MAP[0];var anchor=active||document.querySelector('#toolRail .tool-btn');setTimeout(function(){abrir(info2,anchor);},0);return;}
+               if(t.closest&&t.closest('#bottomColorBtn,#bottomLayerBtn,#btnToggleLayersMobile')){fecharFly();setTimeout(mostrarDock,0);return;}
+               if(t.closest&&t.closest('.nyart-close-dock')){setTimeout(esconderDock,0);return;}
+               if(fly&&!fly.hidden&&!(t.closest&&t.closest('#nyBrushFlyout')))fecharFly();
+             },true);
+           }
+           if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+          })();
+          '''
+              js.write_text(j)
+          for p in pathlib.Path('.').rglob('build.gradle*'):
+              t=p.read_text().replace('2.3.0','2.3.1')
+              t=re.sub(r'(versionCode\s+)(\d+)', lambda m: m.group(1)+str(int(m.group(2))+1), t, count=1)
+              p.write_text(t)
+          print('patch ok')
+          PY
+      - name: Sintaxe e marcadores
+        run: |
+          node --check web/app.js
+          grep -q NYART231 web/app.js && grep -q NYART231 web/style.css && grep -q 2.3.1 web/index.html && echo OK
+      - name: Testar fluxo Android 412x915 toque
+        run: |
+          pip install -q playwright
+          python -m playwright install --with-deps chromium
+          (cd web && python3 -m http.server 8765 &)
+          sleep 2
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              ctx=b.new_context(viewport={'width':412,'height':915}, has_touch=True, is_mobile=True, user_agent='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36')
+              pg=ctx.new_page(); pg.goto('http://127.0.0.1:8765/', wait_until='networkidle'); pg.wait_for_timeout(1500)
+              novo=pg.get_by_text('Novo desenho')
+              if novo.count() and novo.first.is_visible(): novo.first.click(); pg.wait_for_timeout(1500)
+              pg.wait_for_selector('#toolRail button')
+              dock=pg.evaluate("getComputedStyle(document.getElementById('rightDock')).display")
+              assert dock=='none', f'painel direito exposto por padrao {dock}'
+              pg.locator('#toolRail button', has_text='Pincel').first.click(); pg.wait_for_timeout(600)
+              fly=pg.evaluate("(()=>{const f=document.getElementById('nyBrushFlyout'),r=document.getElementById('toolRail').getBoundingClientRect(),b=f.getBoundingClientRect();return{hidden:f.hidden,left:b.left,railRight:r.right,dock:getComputedStyle(document.getElementById('rightDock')).display,cards:f.querySelectorAll('.brush-card').length}})()")
+              print('flyout',fly)
+              assert not fly['hidden'] and fly['cards']>0, 'tipos nao abriram pelo Pincel da esquerda'
+              assert abs(fly['left']-(fly['railRight']+6))<3, 'tipos nao colados na lateral esquerda'
+              assert fly['dock']=='none', 'painel direito abriu junto'
+              pg.screenshot(path='teste-android-pinceis.png')
+              pg.locator('#nyBrushFlyout .brush-card').first.click(); pg.wait_for_timeout(500)
+              depois=pg.evaluate("({fly:document.getElementById('nyBrushFlyout').hidden,dock:getComputedStyle(document.getElementById('rightDock')).display})")
+              print('depois',depois); assert depois['fly'] and depois['dock']=='none'
+              b.close()
+          print('TESTE ANDROID OK')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: teste-android, path: teste-android-pinceis.png, if-no-files-found: ignore}
+      - name: Publicar por cima main e disparar plain e APK
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add web android README.md 2>/dev/null || git add web
+          if git diff --cached --quiet; then echo sem-mudancas; else git commit -m 'v2.3.1 tipos de pincel colados na lateral esquerda, painel direito escondido por padrao'; git push; fi
+          gh workflow run pages.yml || true
+          gh workflow run build.yml || true

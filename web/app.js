@@ -2988,3 +2988,50 @@ function addPresets(){if(applying)return;const item=document.querySelector('.bru
 function fix(){addUpdate();addTrash();addPresets();}
 fix();new MutationObserver(function(){fix();}).observe(document.body,{childList:true,subtree:true});
 })();
+
+/* nyartToolFlyout v2.3.0: clicar Pincel/lapis/borracha etc na lateral abre os tipos AO LADO da ferramenta, nao so embaixo. Rosinha; camadas escondidas; menu atualizado. */
+(function(){
+var TITLES={brush:'🖌️ Tipos de pincel e lápis',eraser:'🧽 Tipos de borracha',smudge:'👆 Esfumar',blur:'💧 Desfoque',bucket:'🪣 Tipos de preenchimento',eyedropper:'💉 Conta-gotas',wand:'🪄 Varinha mágica',lasso:'➰ Laço',transform:'🔄 Transformar camada',text:'🔤 Tipos de letra',shape:'⬜ Tipos de forma',sticker:'⭐ Adesivos',frame:'🖼️ Tipos de moldura'};
+var BRUSH_TOOLS={brush:1,eraser:1,smudge:1,blur:1};
+var fly=document.createElement('div');fly.id='toolFlyout';fly.hidden=true;fly.setAttribute('role','dialog');fly.setAttribute('aria-label','Tipos da ferramenta');document.body.appendChild(fly);
+var aberto=null,ancora=null;
+function dockEscondido(){var d=document.querySelector('.right-dock');if(d)d.classList.remove('open','mobile-open');}
+function fechar(){fly.hidden=true;aberto=null;document.querySelectorAll('.tool-btn.flyout-open').forEach(function(b){b.classList.remove('flyout-open');b.setAttribute('aria-expanded','false');});}
+function posicionar(){if(!ancora||fly.hidden)return;var rail=document.getElementById('toolRail');var rr=rail?rail.getBoundingClientRect():ancora.getBoundingClientRect();var br=ancora.getBoundingClientRect();fly.style.left=Math.min(rr.right+8,Math.max(96,window.innerWidth-140))+'px';var maxTop=Math.max(60,window.innerHeight-fly.offsetHeight-82);fly.style.top=Math.max(60,Math.min(br.top,maxTop))+'px';}
+function abrir(tool,btn){
+if(!TITLES[tool]||!btn){fechar();return;}
+dockEscondido();aberto=tool;ancora=btn;fly.dataset.tool=tool;fly.innerHTML='';
+var head=document.createElement('div');head.className='fly-head';
+var tit=document.createElement('b');tit.textContent=TITLES[tool];head.appendChild(tit);
+var x=document.createElement('button');x.className='fly-close';x.type='button';x.textContent='✕';x.setAttribute('aria-label','Fechar tipos');x.addEventListener('click',function(e){e.stopPropagation();fechar();});head.appendChild(x);fly.appendChild(head);
+var src=document.getElementById(BRUSH_TOOLS[tool]?'dockBrushes':'dockOptions');
+var body=document.createElement('div');body.className='fly-body';
+if(src&&src.innerHTML.trim()){body.innerHTML=src.innerHTML;}else{body.innerHTML='<div class="fly-note">Toque na tela para usar esta ferramenta.</div>';}
+fly.appendChild(body);
+var origBtns=src?src.querySelectorAll('button'):[];
+body.querySelectorAll('button').forEach(function(b,i){b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();var o=origBtns[i];if(o)o.click();setTimeout(function(){if(aberto===tool&&!fly.hidden)abrir(tool,btn);},30);});});
+var origInputs=src?src.querySelectorAll('input,select,textarea'):[];
+body.querySelectorAll('input,select,textarea').forEach(function(inp,i){var o=origInputs[i];if(!o)return;inp.removeAttribute('id');var sync=function(){if(inp.type==='checkbox'||inp.type==='radio')o.checked=inp.checked;else o.value=inp.value;o.dispatchEvent(new Event('input',{bubbles:true}));o.dispatchEvent(new Event('change',{bubbles:true}));};inp.addEventListener('input',sync);inp.addEventListener('change',sync);});
+body.querySelectorAll('[id]').forEach(function(el){el.removeAttribute('id');});
+document.querySelectorAll('.tool-btn').forEach(function(b){b.classList.toggle('flyout-open',b===btn);b.setAttribute('aria-expanded',b===btn?'true':'false');});
+fly.hidden=false;posicionar();
+}
+document.querySelectorAll('#toolRail .tool-btn').forEach(function(btn){if(TITLES[btn.dataset.tool]){btn.classList.add('has-types');btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-expanded','false');}});
+document.addEventListener('click',function(e){
+var btn=e.target.closest?e.target.closest('#toolRail .tool-btn'):null;
+if(btn&&TITLES[btn.dataset.tool]){if(aberto===btn.dataset.tool&&!fly.hidden){fechar();}else{setTimeout(function(){abrir(btn.dataset.tool,btn);},0);}return;}
+if(!fly.hidden&&!(e.target.closest&&e.target.closest('#toolFlyout')))fechar();
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')fechar();});
+window.addEventListener('resize',posicionar);
+var rail=document.getElementById('toolRail');if(rail)rail.addEventListener('scroll',posicionar,{passive:true});
+function addMenu(){
+var dd=document.getElementById('mainMenuDropdown');if(!dd||dd.querySelector('[data-menu="tool-types"]'))return;
+var item=document.createElement('button');item.type='button';item.dataset.menu='tool-types';item.textContent='🖌️ Tipos da ferramenta';
+item.addEventListener('click',function(e){e.stopPropagation();dd.classList.add('hidden');var btn=document.querySelector('#toolRail .tool-btn.active')||document.querySelector('#toolRail .tool-btn');if(btn)abrir(btn.dataset.tool,btn);});
+var help=dd.querySelector('[data-menu="help"]');if(help)dd.insertBefore(item,help);else dd.appendChild(item);
+}
+addMenu();new MutationObserver(addMenu).observe(document.body,{childList:true,subtree:true});
+var bt=document.getElementById('bottomToolBtn');if(bt)bt.title='Tipos da ferramenta (também abre ao lado da ferramenta na lateral)';
+dockEscondido();
+})();

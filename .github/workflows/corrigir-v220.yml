@@ -340,7 +340,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets
           cp web/index.html app/src/main/assets/index.html || true
-          chmod +x gradlew
+          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" && chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
           APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
           cp "$APK" Nyart-v2.2.0.apk

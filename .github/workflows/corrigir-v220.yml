@@ -54,7 +54,7 @@ jobs:
 
               '''
               v = v.replace('fun addColoredLayer', fn + 'fun addColoredLayer', 1)
-              vm.write_text(v)
+              vm.write_text(v.encode('utf-16','surrogatepass').decode('utf-16'))
           # Painel original intacto; laterais recolhíveis por cima, em arquivo novo
           ed = root/'app/src/main/java/com/example/ui/EditorScreen.kt'
           e = ed.read_text()
@@ -290,7 +290,7 @@ jobs:
               }
           }
           '''
-          (root/'app/src/main/java/com/example/ui/SidePanels.kt').write_text(side)
+          (root/'app/src/main/java/com/example/ui/SidePanels.kt').write_text(side.encode('utf-16','surrogatepass').decode('utf-16'))
           # \u00CDcone fofo de pintura (paleta + pincel, rosa/roxo)
           fg = root/'app/src/main/res/drawable/ic_launcher_foreground.xml'
           fg.parent.mkdir(parents=True, exist_ok=True)
@@ -320,7 +320,7 @@ jobs:
           nota = '''# Nyart v2.2.0 \uD83D\uDC97\n\nDesign anterior bonitinho rosa/roxo de volta (painel como estava), com laterais recolh\u00EDveis de ferramentas e de camadas em miniatura, cor de fundo da camada, + camada, cadeado, opacidade, excluir, adicionar foto com extrair linhas (pintar na camada de baixo), olhinho, pincel/l\u00E1pis/tinteiro/borracha e v\u00E1rios tipos de caneta, espessura/opacidade/cor e bot\u00E3o Atualizar app dentro do app.\n\nNuvem honesta: sem conta/servidor pr\u00F3prio; desenhos ficam no aparelho e o backup/compartilhar usa os arquivos e apps que voc\u00EA escolher. Atualizar abre a p\u00E1gina da vers\u00E3o mais nova e o Android confirma a instala\u00E7\u00E3o.\n\n---\n\n'''
           old = rm.read_text() if rm.exists() else ''
           if 'Nyart v2.2.0' not in old:
-              rm.write_text(nota + old)
+              rm.write_text((nota + old).encode('utf-16','surrogatepass').decode('utf-16'))
           print('ok')
           PY
       - name: Commitar por cima

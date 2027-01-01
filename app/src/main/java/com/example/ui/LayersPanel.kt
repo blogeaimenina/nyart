@@ -608,7 +608,7 @@ private fun LayerItemCard(
                 )
             }
             IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Rounded.Delete, contentDescription = "Excluir ${layer.name}", tint = Color(0xFFE5487A), modifier = Modifier.size(19.dp))
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Excluir ${layer.name}", tint = Color(0xFFE5487A), modifier = Modifier.size(19.dp))
             }
         }
     }

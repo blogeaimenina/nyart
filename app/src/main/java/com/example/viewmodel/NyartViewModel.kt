@@ -1680,7 +1680,7 @@ class NyartViewModel(
     
     fun setLayerBackgroundColor(id: String, color: Int) {
         val layer = _editor.value.layers.firstOrNull { it.id == id } ?: return
-        if (layer.isLocked) { showMessage("Camada travada 🔒"); return }
+        if (layer.locked) { showMessage("Camada travada 🔒"); return }
         pushUndoSnapshot()
         val bmp = Bitmap.createBitmap(layer.bitmap.width, layer.bitmap.height, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)

@@ -1677,6 +1677,20 @@ class NyartViewModel(
         scheduleAutosave()
     }
 
+    
+    fun setLayerBackgroundColor(id: String, color: Int) {
+        val layer = _editor.value.layers.firstOrNull { it.id == id } ?: return
+        if (layer.isLocked) { showMessage("Camada travada 🔒"); return }
+        pushUndoSnapshot()
+        val bmp = Bitmap.createBitmap(layer.bitmap.width, layer.bitmap.height, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        c.drawColor(color)
+        c.drawBitmap(layer.bitmap, 0f, 0f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG))
+        _editor.update { st -> st.copy(layers = st.layers.map { if (it.id == id) it.copy(bitmap = bmp) else it }) }
+        scheduleAutosave()
+        showMessage("Fundo da camada pintado 💗")
+    }
+
     fun addColoredLayer(color: Int) {
         val s = _editor.value
         if (s.layers.size >= 32) {

@@ -112,7 +112,7 @@ private enum class ActiveSheet {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorScreen(
+fun EditorScreenContent(
     editorState: EditorUiState,
     settings: AppSettings,
     isDarkTheme: Boolean,
@@ -1070,5 +1070,21 @@ private fun QuickPill(
                 maxLines = 1
             )
         }
+    }
+}
+
+
+@Composable
+fun EditorScreen(
+    editorState: EditorState,
+    settings: AppSettings,
+    viewModel: NyartViewModel,
+    onBack: () -> Unit,
+    onPickGalleryImage: () -> Unit,
+    onSaveAsDocument: (String, String) -> Unit
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        EditorScreenContent(editorState, settings, viewModel, onBack, onPickGalleryImage, onSaveAsDocument)
+        NyartSidePanels(editorState, viewModel, onPickGalleryImage)
     }
 }

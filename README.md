@@ -1,3 +1,11 @@
+# Nyart v2.2.0 💗
+
+Design anterior bonitinho rosa/roxo de volta (painel como estava), com laterais recolhíveis de ferramentas e de camadas em miniatura, cor de fundo da camada, + camada, cadeado, opacidade, excluir, adicionar foto com extrair linhas (pintar na camada de baixo), olhinho, pincel/lápis/tinteiro/borracha e vários tipos de caneta, espessura/opacidade/cor e botão Atualizar app dentro do app.
+
+Nuvem honesta: sem conta/servidor próprio; desenhos ficam no aparelho e o backup/compartilhar usa os arquivos e apps que você escolher. Atualizar abre a página da versão mais nova e o Android confirma a instalação.
+
+---
+
 # Nyart v2.1.0 🎨
 
 App de desenhar e pintar **grátis, leve e em português**, para Android e PC/web. Feito para ser simples de mexer: o desenho ocupa a tela e as ferramentas ficam **recolhidas na lateral** — só abrem quando tocas num ícone.

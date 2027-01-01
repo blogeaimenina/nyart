@@ -41,7 +41,7 @@ jobs:
               fn = '''
               fun setLayerBackgroundColor(id: String, color: Int) {
                   val layer = _editor.value.layers.firstOrNull { it.id == id } ?: return
-                  if (layer.isLocked) { showMessage("Camada travada \uD83D\uDD12"); return }
+                  if (layer.locked) { showMessage("Camada travada \uD83D\uDD12"); return }
                   ''' + undo + '''
                   val bmp = Bitmap.createBitmap(layer.bitmap.width, layer.bitmap.height, Bitmap.Config.ARGB_8888)
                   val c = android.graphics.Canvas(bmp)
@@ -258,8 +258,8 @@ jobs:
                                               Text(layer.name, fontSize = 11.sp, fontWeight = if (ativa) FontWeight.Bold else FontWeight.Normal,
                                                   color = TintaRoxa, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                               Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                                  Text(if (layer.isVisible) "\uD83D\uDC41\uFE0F" else "\uD83D\uDE48", modifier = Modifier.clickable { viewModel.toggleLayerVisibility(layer.id) }.padding(3.dp))
-                                                  Text(if (layer.isLocked) "\uD83D\uDD12" else "\uD83D\uDD13", modifier = Modifier.clickable { viewModel.toggleLayerLock(layer.id) }.padding(3.dp))
+                                                  Text(if (layer.visible) "\uD83D\uDC41\uFE0F" else "\uD83D\uDE48", modifier = Modifier.clickable { viewModel.toggleLayerVisibility(layer.id) }.padding(3.dp))
+                                                  Text(if (layer.locked) "\uD83D\uDD12" else "\uD83D\uDD13", modifier = Modifier.clickable { viewModel.toggleLayerLock(layer.id) }.padding(3.dp))
                                                   Text("\uD83D\uDDD1\uFE0F", modifier = Modifier.clickable { viewModel.deleteLayer(layer.id) }.padding(3.dp))
                                               }
                                               if (ativa) {

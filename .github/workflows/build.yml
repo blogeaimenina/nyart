@@ -23,12 +23,12 @@ jobs:
           python3 - <<'PY'
           import re
           html = open('web/index.html', encoding='utf-8').read()
-          js = re.search(r'<script>(.*)</script>', html, re.S).group(1)
+          js = open('web/app.js', encoding='utf-8').read()
           open('/tmp/nyart-app.js', 'w', encoding='utf-8').write(js)
           PY
           node --check /tmp/nyart-app.js
           mkdir -p app/src/main/assets
-          cp web/index.html app/src/main/assets/index.html
+          cp web/index.html web/style.css web/app.js app/src/main/assets/
           ls -lh app/src/main/assets/index.html
 
       - name: Set up JDK 17
@@ -60,7 +60,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             VERSION="${GITHUB_REF_NAME}"
           else
-            VERSION="v2.1.0"
+            VERSION="v2.2.0"
           fi
           cp "$APK" "Nyart-${VERSION}.apk"
           ls -lh "Nyart-${VERSION}.apk"
@@ -74,7 +74,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release (on tag)
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.APK_NAME }}

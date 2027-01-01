@@ -1,5 +1,7 @@
 package com.example.ui
 
+import androidx.compose.ui.platform.LocalUriHandler
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -126,8 +128,10 @@ fun EditorScreenContent(
     onShareImage: () -> Unit
 ) {
     var activeDockTab by remember { mutableStateOf(DockTab.LAYERS) }
+    var showDockPanel by remember { mutableStateOf(false) }
     var activeSheet by remember { mutableStateOf(ActiveSheet.NONE) }
     var showMainMenu by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     var showSaveAsDialog by remember { mutableStateOf(false) }
     var showFiltersDialog by remember { mutableStateOf(false) }
     var filtersStartRemoveBg by remember { mutableStateOf(false) }
@@ -150,7 +154,7 @@ fun EditorScreenContent(
         val isWideTablet = maxWidth >= 700.dp
 
         fun openPanel(tab: DockTab) {
-            activeDockTab = tab
+            if (isWideTablet && showDockPanel && activeDockTab == tab) showDockPanel = false else { showDockPanel = true; activeDockTab = tab }
             if (!isWideTablet) {
                 activeSheet = when (tab) {
                     DockTab.LAYERS -> ActiveSheet.LAYERS
@@ -284,7 +288,7 @@ fun EditorScreenContent(
                         TopChipButton(
                             icon = Icons.Rounded.Layers,
                             label = "Camadas (${editorState.layers.size})",
-                            highlighted = isWideTablet && activeDockTab == DockTab.LAYERS,
+                            highlighted = isWideTablet && showDockPanel && activeDockTab == DockTab.LAYERS,
                             onClick = { openPanel(DockTab.LAYERS) },
                             testTag = "editor_layers_button"
                         )
@@ -322,6 +326,8 @@ fun EditorScreenContent(
                             expanded = showMainMenu,
                             onDismissRequest = { showMainMenu = false }
                         ) {
+        DropdownMenuItem(text = { Text("🔄 Atualizar aplicativo") }, onClick = { showMainMenu = false; uriHandler.openUri("https://github.com/blogeaimenina/nyart/releases/download/v2.2.0/Nyart-v2.2.0.apk") })
+        HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text("Guardar imagem (PNG transparente)", fontWeight = FontWeight.SemiBold) },
                                 leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -587,7 +593,7 @@ fun EditorScreenContent(
                 }
 
                 // DOCK LATERAL DIREITO SEMPRE VISÍVEL EM TABLET/PAISAGEM (Camadas por padrão!)
-                if (isWideTablet) {
+                if (isWideTablet && showDockPanel) {
                     VerticalDivider()
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
@@ -1089,6 +1095,5 @@ fun EditorScreen(
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         EditorScreenContent(editorState, settings, isDarkTheme, viewModel, onBackHome, onOpenSettings, onPickGalleryImage, onCaptureCameraImage, onPickReferenceImage, onSaveAsDocument, onShareImage)
-        NyartSidePanels(editorState, viewModel, onPickGalleryImage)
     }
 }

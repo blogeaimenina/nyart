@@ -117,6 +117,7 @@ fun BrushPickerPanel(
 ) {
     val isEraser = selectedTool == ToolType.ERASER
     val previewInk = Color(selectedColor)
+    var selectedPresetName by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = modifier
@@ -223,49 +224,25 @@ fun BrushPickerPanel(
             }
         }
 
-        // Lista dos 12 Pincéis com MINIATURA REAL DO TRAÇO desenhada!
-        Text("12 Estilos de Pincel", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        BrushStyle.entries.forEach { style ->
-            val active = !isEraser && selectedBrush == style
-            Surface(
-                onClick = { onSelectBrush(style) },
-                shape = RoundedCornerShape(16.dp),
-                color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    if (active) 2.dp else 1.dp,
-                    if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("brush_style_${style.name.lowercase()}")
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = style.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold
-                        )
-                        Text(
-                            text = style.category,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                Text("Tipos de caneta", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        brushPresetsUi.groupBy { it.category }.forEach { (category, items) ->
+            Text(category, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+            items.forEach { preset ->
+                val isActive = selectedPresetName == preset.name && selectedBrush == preset.style
+                Surface(
+                    onClick = { selectedPresetName = preset.name; onSelectBrush(preset.style); onBrushSizeChange(preset.size); onBrushOpacityChange(preset.opacity) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    border = if (isActive) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(preset.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                            Text("${preset.size.roundToInt()}px • ${(preset.opacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        BrushStrokeThumbnail(brushStyle = preset.style, color = previewInk.copy(alpha = preset.opacity), modifier = Modifier.fillMaxWidth().height(34.dp))
                     }
-                    Spacer(Modifier.height(4.dp))
-                    BrushStrokeThumbnail(
-                        brushStyle = style,
-                        color = previewInk,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                    )
                 }
             }
         }
@@ -1199,3 +1176,31 @@ private fun NewProjectBgCard(
         }
     }
 }
+
+private data class BrushPresetUi(val name: String, val category: String, val style: BrushStyle, val size: Float, val opacity: Float)
+private val brushPresetsUi = listOf(
+    BrushPresetUi("Tinta macia", "Canetas", BrushStyle.DIP_PEN, 5f, 1f),
+    BrushPresetUi("Tinta dura", "Canetas", BrushStyle.DIP_PEN, 8f, 0.95f),
+    BrushPresetUi("Caneta digital", "Canetas", BrushStyle.DIGITAL_PEN, 7f, 1f),
+    BrushPresetUi("Feltro fino", "Canetas", BrushStyle.MARKER, 5f, 0.9f),
+    BrushPresetUi("Feltro grosso", "Canetas", BrushStyle.MARKER, 16f, 0.85f),
+    BrushPresetUi("Caneta de gel", "Canetas", BrushStyle.DIGITAL_PEN, 6f, 0.95f),
+    BrushPresetUi("Esferográfica", "Canetas", BrushStyle.DIP_PEN, 4f, 0.8f),
+    BrushPresetUi("Caligrafia", "Canetas", BrushStyle.DIP_PEN, 14f, 1f),
+    BrushPresetUi("Lápis HB", "Lápis e giz", BrushStyle.PENCIL, 5f, 0.75f),
+    BrushPresetUi("Lápis macio", "Lápis e giz", BrushStyle.PENCIL, 9f, 0.6f),
+    BrushPresetUi("Lápis de cor", "Lápis e giz", BrushStyle.PENCIL, 8f, 0.7f),
+    BrushPresetUi("Carvão", "Lápis e giz", BrushStyle.CHARCOAL, 18f, 0.65f),
+    BrushPresetUi("Giz pastel", "Lápis e giz", BrushStyle.SOFT_BRUSH, 20f, 0.55f),
+    BrushPresetUi("Pincel macio", "Pintura", BrushStyle.SOFT_BRUSH, 28f, 0.7f),
+    BrushPresetUi("Pincel duro", "Pintura", BrushStyle.OIL_BRUSH, 22f, 0.95f),
+    BrushPresetUi("Aquarela", "Pintura", BrushStyle.WATERCOLOR, 30f, 0.45f),
+    BrushPresetUi("Guache", "Pintura", BrushStyle.OIL_BRUSH, 26f, 0.9f),
+    BrushPresetUi("Acrílica", "Pintura", BrushStyle.OIL_BRUSH, 20f, 1f),
+    BrushPresetUi("Aerógrafo suave", "Aerógrafo e spray", BrushStyle.AIRBRUSH, 60f, 0.35f),
+    BrushPresetUi("Aerógrafo forte", "Aerógrafo e spray", BrushStyle.AIRBRUSH, 45f, 0.65f),
+    BrushPresetUi("Spray", "Aerógrafo e spray", BrushStyle.AIRBRUSH, 70f, 0.5f),
+    BrushPresetUi("Brilho", "Efeitos", BrushStyle.GLITTER, 18f, 0.9f),
+    BrushPresetUi("Néon", "Efeitos", BrushStyle.NEON, 12f, 1f),
+    BrushPresetUi("Borracha macia", "Borrachas", BrushStyle.ERASER, 28f, 1f),
+)

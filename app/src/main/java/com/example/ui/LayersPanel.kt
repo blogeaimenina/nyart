@@ -347,7 +347,8 @@ fun LayersPanel(
                     onClick = { onSelectLayer(layer.id) },
                     onToggleVisible = { onToggleVisible(layer.id) },
                     onToggleLock = { onToggleLock(layer.id) },
-                    onRename = { renamingLayer = layer }
+                    onRename = { renamingLayer = layer },
+                        onDelete = { onDeleteLayer(layer.id) }
                 )
             }
         }
@@ -491,7 +492,8 @@ private fun LayerItemCard(
     onClick: () -> Unit,
     onToggleVisible: () -> Unit,
     onToggleLock: () -> Unit,
-    onRename: () -> Unit
+    onRename: () -> Unit,
+    onDelete: () -> Unit
 ) {
     // Miniatura leve em memória para evitar travar a lista com bitmaps 2K
     val thumb = remember(layer.id, layer.revision) {
@@ -604,6 +606,9 @@ private fun LayerItemCard(
                     tint = if (layer.visible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp)
                 )
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Rounded.Delete, contentDescription = "Excluir ${layer.name}", tint = Color(0xFFE5487A), modifier = Modifier.size(19.dp))
             }
         }
     }

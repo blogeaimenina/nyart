@@ -1,4 +1,4 @@
-# Nyart v2.2.0 💗
+# Nyart v2.3.0 💗  Ao clicar em Pincel/lápis/borracha etc. na lateral, os tipos abrem ao lado da ferramenta (não só embaixo), no design rosinha, com camadas escondidas e menu atualizado. Publicado por cima no mesmo link plain: https://blogeaimenina.github.io/nyart/  ---  # Nyart v2.2.0 💗
 
 Design anterior bonitinho rosa/roxo de volta (painel como estava), com laterais recolhíveis de ferramentas e de camadas em miniatura, cor de fundo da camada, + camada, cadeado, opacidade, excluir, adicionar foto com extrair linhas (pintar na camada de baixo), olhinho, pincel/lápis/tinteiro/borracha e vários tipos de caneta, espessura/opacidade/cor e botão Atualizar app dentro do app.
 

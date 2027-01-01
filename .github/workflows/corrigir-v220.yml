@@ -58,22 +58,22 @@ jobs:
           # Painel original intacto; laterais recolhíveis por cima, em arquivo novo
           ed = root/'app/src/main/java/com/example/ui/EditorScreen.kt'
           e = ed.read_text()
-          if 'fun EditorScreenContent(' not in e:
+          e = e.split(chr(10)+'@Composable'+chr(10)+'fun EditorScreen(')[0] if 'fun EditorScreenContent(' in e else e           if True:
               e = e.replace('fun EditorScreen(', 'fun EditorScreenContent(', 1)
               e += '''
 
           @Composable
           fun EditorScreen(
-              editorState: EditorState,
-              settings: AppSettings,
+              EditorUiState: EditorUiState,
+              settings: AppSettings, isDarkTheme: Boolean,
               viewModel: NyartViewModel,
-              onBack: () -> Unit,
-              onPickGalleryImage: () -> Unit,
-              onSaveAsDocument: (String, String) -> Unit
+              onBackHome: () -> Unit, onOpenSettings: () -> Unit,
+              onPickGalleryImage: () -> Unit, onCaptureCameraImage: () -> Unit, onPickReferenceImage: () -> Unit,
+              onSaveAsDocument: (String, String) -> Unit, onShareImage: () -> Unit
           ) {
               Box(modifier = Modifier.fillMaxSize()) {
-                  EditorScreenContent(editorState, settings, viewModel, onBack, onPickGalleryImage, onSaveAsDocument)
-                  NyartSidePanels(editorState, viewModel, onPickGalleryImage)
+                  EditorScreenContent(EditorUiState, settings, viewModel, onBack, onPickGalleryImage, onSaveAsDocument)
+                  NyartSidePanels(EditorUiState, viewModel, onPickGalleryImage)
               }
           }
           '''
@@ -109,7 +109,7 @@ jobs:
           import androidx.compose.ui.unit.sp
           import com.example.model.BrushStyle
           import com.example.model.ToolType
-          import com.example.viewmodel.EditorState
+          import com.example.viewmodel.EditorUiState
           import com.example.viewmodel.NyartViewModel
 
           private val RosaFofo = Color(0xFFFFF0F7)
@@ -175,7 +175,7 @@ jobs:
           }
 
           @Composable
-          fun NyartSidePanels(editorState: EditorState, viewModel: NyartViewModel, onPickGalleryImage: () -> Unit) {
+          fun NyartSidePanels(EditorUiState: EditorUiState, viewModel: NyartViewModel, onPickGalleryImage: () -> Unit) {
               var ferramentasAbertas by remember { mutableStateOf(false) }
               var camadasAbertas by remember { mutableStateOf(false) }
               val context = LocalContext.current
@@ -194,26 +194,26 @@ jobs:
                                       Text("\u25C0", color = RosaForte, modifier = Modifier.clickable { ferramentasAbertas = false }.padding(4.dp))
                                   }
                                   ToolType.entries.forEach { tool ->
-                                      PilhaFofa(nomeFerramenta(tool), editorState.selectedTool == tool) { viewModel.selectTool(tool) }
+                                      PilhaFofa(nomeFerramenta(tool), EditorUiState.selectedTool == tool) { viewModel.selectTool(tool) }
                                   }
                                   Text("Canetas e pinc\u00E9is \uD83D\uDC97", fontWeight = FontWeight.Bold, color = TintaRoxa, fontSize = 12.sp)
                                   BrushStyle.entries.forEach { brush ->
-                                      PilhaFofa(nomePincel(brush), editorState.brushStyle == brush) {
+                                      PilhaFofa(nomePincel(brush), EditorUiState.brushStyle == brush) {
                                           viewModel.selectBrush(brush)
                                           viewModel.selectTool(ToolType.BRUSH)
                                       }
                                   }
-                                  Text("Espessura do tra\u00E7o: ${editorState.brushSize.toInt()}", fontSize = 12.sp, color = TintaRoxa)
-                                  Slider(value = editorState.brushSize, onValueChange = { viewModel.setBrushSize(it) }, valueRange = 1f..120f,
+                                  Text("Espessura do tra\u00E7o: ${EditorUiState.brushSize.toInt()}", fontSize = 12.sp, color = TintaRoxa)
+                                  Slider(value = EditorUiState.brushSize, onValueChange = { viewModel.setBrushSize(it) }, valueRange = 1f..120f,
                                       colors = SliderDefaults.colors(thumbColor = RosaForte, activeTrackColor = RoxoFofo))
-                                  Text("Opacidade da caneta: ${(editorState.brushOpacity * 100).toInt()}%", fontSize = 12.sp, color = TintaRoxa)
-                                  Slider(value = editorState.brushOpacity, onValueChange = { viewModel.setBrushOpacity(it) }, valueRange = 0.05f..1f,
+                                  Text("Opacidade da caneta: ${(EditorUiState.brushOpacity * 100).toInt()}%", fontSize = 12.sp, color = TintaRoxa)
+                                  Slider(value = EditorUiState.brushOpacity, onValueChange = { viewModel.setBrushOpacity(it) }, valueRange = 0.05f..1f,
                                       colors = SliderDefaults.colors(thumbColor = RosaForte, activeTrackColor = RoxoFofo))
                                   Text("Cor \uD83C\uDF08", fontWeight = FontWeight.Bold, color = TintaRoxa, fontSize = 12.sp)
                                   Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                       cores.forEach { cor ->
                                           Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(cor)
-                                              .border(if (editorState.selectedColor == cor) 3.dp else 1.dp, if (editorState.selectedColor == cor) RosaForte else Color(0xFFF9A8D4), CircleShape)
+                                              .border(if (EditorUiState.selectedColor == cor) 3.dp else 1.dp, if (EditorUiState.selectedColor == cor) RosaForte else Color(0xFFF9A8D4), CircleShape)
                                               .clickable { viewModel.selectColor(cor.toArgb()) })
                                       }
                                   }
@@ -246,8 +246,8 @@ jobs:
                                           shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("\uD83D\uDCF7 Foto", fontSize = 12.sp) }
                                   }
                                   Text("Ao adicionar desenho/foto, escolha \u201CExtrair linhas\u201D: a linha fica em cima e voc\u00EA pinta na camada de baixo. \uD83D\uDC97", fontSize = 10.sp, color = TintaRoxa)
-                                  editorState.layers.asReversed().forEach { layer ->
-                                      val ativa = layer.id == editorState.activeLayerId
+                                  EditorUiState.layers.asReversed().forEach { layer ->
+                                      val ativa = layer.id == EditorUiState.activeLayerId
                                       Surface(shape = RoundedCornerShape(16.dp), color = if (ativa) Color(0xFFFCE7F3) else Color.White,
                                           modifier = Modifier.fillMaxWidth().border(if (ativa) 2.dp else 1.dp, if (ativa) RosaForte else Color(0xFFF9A8D4), RoundedCornerShape(16.dp))
                                               .clickable { viewModel.selectLayer(layer.id) }) {
@@ -274,7 +274,7 @@ jobs:
                                                               .clickable { viewModel.setLayerBackgroundColor(layer.id, cor.toArgb()) })
                                                       }
                                                   }
-                                                  Button(onClick = { viewModel.addColoredLayer(editorState.selectedColor.toArgb()) },
+                                                  Button(onClick = { viewModel.addColoredLayer(EditorUiState.selectedColor.toArgb()) },
                                                       colors = ButtonDefaults.buttonColors(containerColor = RosaForte), shape = RoundedCornerShape(12.dp),
                                                       contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.fillMaxWidth()) {
                                                       Text("+ Camada colorida", fontSize = 11.sp)

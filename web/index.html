@@ -1,176 +1,339 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Nyart v2.0.0 — Estúdio de Desenho e Pintura</title>
-  <link rel="stylesheet" href="style.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Nyart 2.1.0 — Desenhar e pintar</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#3a3f4a;color:#222}
+#stage{position:fixed;inset:0;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#rail{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;gap:2px;padding:6px 3px;background:rgba(255,255,255,.82);border-radius:0 16px 16px 0;box-shadow:0 2px 14px rgba(0,0,0,.35);opacity:.55;transition:opacity .25s}
+#rail:hover,#rail:active,#rail.on{opacity:1}
+#rail button{width:46px;height:46px;border:0;border-radius:12px;background:transparent;font-size:21px;cursor:pointer;color:#333}
+#rail button.sel{background:#ffe3ef}
+#rail button:active{background:#ffd3e6}
+#colorDot{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #999;margin:auto;background:#222}
+#panel{position:fixed;left:54px;top:0;bottom:0;z-index:29;width:min(350px,86vw);background:#fffdf7;box-shadow:4px 0 24px rgba(0,0,0,.35);transform:translateX(-115%);transition:transform .25s;display:flex;flex-direction:column}
+#panel.open{transform:none}
+#panelHead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #eee;background:#fff3f8}
+#panelHead h2{margin:0;font-size:18px;flex:1}
+#panelBody{overflow-y:auto;padding:12px 14px 28px;-webkit-overflow-scrolling:touch}
+.x{width:38px;height:38px;border:0;border-radius:10px;background:#ffe3ef;font-size:18px;cursor:pointer}
+.btn{display:block;width:100%;padding:13px 14px;margin:7px 0;border:1px solid #ead9e2;border-radius:14px;background:#fff;font-size:16px;text-align:left;cursor:pointer;color:#222}
+.btn:active{background:#ffe3ef}
+.btn.big{background:#ff5f9e;color:#fff;border-color:#ff5f9e;font-weight:700;text-align:center;font-size:17px}
+.btn.soft{background:#fff3f8;text-align:center;font-weight:600}
+.btn.danger{background:#fff0f0;color:#b00020;text-align:center;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.tool{padding:12px 4px;border:1px solid #ead9e2;border-radius:14px;background:#fff;font-size:13px;cursor:pointer;text-align:center;color:#222}
+.tool span{display:block;font-size:24px;margin-bottom:4px}
+.tool.sel{background:#ffe3ef;border-color:#ff5f9e;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{padding:8px 12px;border-radius:999px;border:1px solid #e5c9d6;background:#fff;cursor:pointer;font-size:14px}
+.chip.sel{background:#ff5f9e;color:#fff;border-color:#ff5f9e;font-weight:700}
+label.lab{display:block;margin:14px 0 4px;font-size:14px;font-weight:600}
+input[type=range]{width:100%;height:34px}
+input[type=text],select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;font-size:16px;background:#fff}
+input[type=color]{width:100%;height:54px;border:1px solid #ddd;border-radius:12px;background:#fff;padding:4px}
+.note{font-size:14px;line-height:1.5;color:#555;background:#f6f2ee;border-radius:12px;padding:10px 12px;margin:10px 0}
+.warn{background:#fff4d6;color:#6b5200}
+h3.sec{margin:20px 0 6px;font-size:16px}
+.brush{display:flex;align-items:center;gap:10px;width:100%;padding:8px;margin:6px 0;border:1px solid #ead9e2;border-radius:14px;background:#fff;cursor:pointer;text-align:left}
+.brush.sel{border-color:#ff5f9e;background:#fff3f8}
+.brush canvas{width:120px;height:36px;border-radius:8px;background:#fff;flex:none}
+.brush b{font-size:15px;display:block}.brush small{color:#888}
+.layer{display:flex;align-items:center;gap:8px;padding:8px;margin:7px 0;border:2px solid #eee;border-radius:14px;background:#fff;cursor:pointer}
+.layer.sel{border-color:#ff5f9e;background:#fff8fb}
+.layer canvas{width:52px;height:52px;border-radius:8px;flex:none;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/14px 14px}
+.layer .nm{flex:1;min-width:0}.layer .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.layer .nm small{color:#888}
+.ic{width:40px;height:44px;border:0;border-radius:10px;background:#f6f0f3;font-size:19px;cursor:pointer;flex:none}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0}
+.sw button{height:42px;border-radius:12px;border:2px solid rgba(0,0,0,.12);cursor:pointer}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);z-index:60;background:#222;color:#fff;padding:12px 18px;border-radius:999px;font-size:15px;max-width:92vw;text-align:center;transition:transform .3s;pointer-events:none}
+#toast.show{transform:translateX(-50%)}
+#refWrap{position:fixed;z-index:20;right:14px;top:14px;width:190px;background:#fff;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.4);padding:6px;display:none;touch-action:none}
+#refWrap img{width:100%;border-radius:9px;display:block;pointer-events:none}
+#refWrap .bar{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:2px 2px 6px}
+#hint{position:fixed;right:12px;bottom:12px;z-index:15;background:rgba(0,0,0,.45);color:#fff;font-size:12px;padding:6px 10px;border-radius:999px;pointer-events:none}
+.proj{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid #eee;border-radius:14px;margin:7px 0;background:#fff;width:100%;text-align:left;cursor:pointer}
+.proj img{width:52px;height:52px;object-fit:cover;border-radius:8px;background:#eee}
+</style>
 </head>
 <body>
-  <div id="app" class="app-shell">
-    <!-- BARRA SUPERIOR PRINCIPAL -->
-    <header class="topbar">
-      <div class="topbar-group">
-        <button id="btnGallery" class="pill-btn primary-soft" title="Minha Galeria">🎨 Galeria</button>
-        <input id="projectNameInput" class="project-name-input" type="text" value="Meu Desenho" maxlength="80" aria-label="Nome do projeto" />
-        <span id="canvasDimBadge" class="dim-badge">1080×1080</span>
-      </div>
-
-      <!-- DESFAZER E REFAZER BEM VISÍVEIS NA BARRA PRINCIPAL -->
-      <div class="topbar-group undo-redo-group">
-        <button id="btnUndo" class="icon-action-btn" title="Desfazer (Ctrl+Z)" disabled>↩ Desfazer</button>
-        <button id="btnRedo" class="icon-action-btn" title="Refazer (Ctrl+Y)" disabled>↪ Refazer</button>
-      </div>
-
-      <div class="topbar-group topbar-scroll">
-        <button id="btnZoomOut" class="mini-btn" title="Afastar">−</button>
-        <button id="btnZoomReset" class="mini-btn" title="Ajustar tela">100%</button>
-        <button id="btnZoomIn" class="mini-btn" title="Aproximar">+</button>
-        <button id="btnZoomLock" class="mini-btn" title="Travar zoom">🔓</button>
-
-        <button id="btnAllTools" class="pill-btn">🧰 Ferramentas</button>
-        <button id="btnSymmetry" class="pill-btn">📐 Réguas</button>
-        <button id="btnFilters" class="pill-btn">✨ Filtros</button>
-        <button id="btnCanvasOps" class="pill-btn">🖼️ Tela</button>
-        <button id="btnReference" class="pill-btn">📌 Referência</button>
-        <button id="btnToggleLayersMobile" class="pill-btn accent-soft">📚 Camadas</button>
-        <button id="btnSaveAsTop" class="pill-btn">💾 Salvar como</button>
-
-        <!-- MENU ORGANIZADO -->
-        <div class="menu-wrapper">
-          <button id="btnMainMenu" class="pill-btn primary-solid">☰ Menu</button>
-          <div id="mainMenuDropdown" class="dropdown-menu hidden">
-            <button data-menu="export-png">⬇️ Guardar imagem (PNG transparente)</button>
-            <button data-menu="export-jpg">⬇️ Guardar imagem (JPG)</button>
-            <button data-menu="save">💾 Salvar projeto</button>
-            <button data-menu="save-as">📝 Salvar como...</button>
-            <hr />
-            <button data-menu="add-photo">📷 Adicionar foto (Galeria)</button>
-            <button data-menu="add-camera">📸 Adicionar foto (Câmera)</button>
-            <button data-menu="reference">📌 Janela de Referência</button>
-            <button data-menu="canvas-ops">🖼️ Tela (Tamanho / Girar)</button>
-            <hr />
-            <button data-menu="duplicate">📄 Duplicar projeto</button>
-            <button data-menu="open-file">📂 Abrir arquivo .nyart.json</button>
-            <button data-menu="toggle-theme">🌓 Alternar claro / escuro</button>
-            <hr />
-            <button data-menu="delete" class="danger-item">🗑️ Excluir projeto</button>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <!-- FAIXA RÁPIDA DE FOTO / LINHA / FUNDO / SELEÇÃO / TRANSFORMAR -->
-    <div class="quickbar">
-      <button id="btnQuickPhoto" class="quick-pill">📷 Adicionar foto</button>
-      <button id="btnQuickCamera" class="quick-pill">📸 Câmera</button>
-      <button id="btnQuickExtractLine" class="quick-pill highlight">✏️ Extrair linha</button>
-      <button id="btnQuickRemoveBg" class="quick-pill">🪄 Remover fundo</button>
-
-      <label class="quick-toggle" title="Segure o traço parado para encaixar linha, círculo ou retângulo perfeito">
-        <input type="checkbox" id="chkSmartShapes" checked />
-        <span>Formas inteligentes</span>
-      </label>
-
-      <label class="quick-slider-label">
-        <span>Estab.</span>
-        <input type="range" id="quickStabilizer" min="0" max="10" value="3" />
-        <strong id="quickStabilizerVal">3</strong>
-      </label>
-
-      <div id="selectionBar" class="context-bar hidden">
-        <span>Seleção ativa:</span>
-        <button id="btnSelFill" class="mini-pill">Preencher</button>
-        <button id="btnSelErase" class="mini-pill">Apagar</button>
-        <button id="btnSelInvert" class="mini-pill">Inverter</button>
-        <button id="btnSelClear" class="mini-pill">Limpar</button>
-      </div>
-
-      <div id="transformBar" class="context-bar mint hidden">
-        <span>Transformando camada:</span>
-        <button id="btnTransformApply" class="mini-pill ok">✓ Aplicar</button>
-        <button id="btnTransformCancel" class="mini-pill">✕ Cancelar</button>
-      </div>
-    </div>
-
-    <!-- CORPO PRINCIPAL: TRILHO ESQUERDO + CANVAS + DOCK DIREITO -->
-    <main class="workspace">
-      <!-- TRILHO ESQUERDO SEMPRE VISÍVEL (13 FERRAMENTAS) -->
-      <aside id="toolRail" class="tool-rail" aria-label="Ferramentas de desenho"></aside>
-
-      <!-- ÁREA DO CANVAS + JANELA FLUTUANTE DE REFERÊNCIA -->
-      <section id="canvasStage" class="canvas-stage">
-        <canvas id="mainCanvas"></canvas>
-
-        <!-- JANELA DE REFERÊNCIA FLUTUANTE (NÃO ENTRA NA ARTE!) -->
-        <div id="referenceWindow" class="ref-window hidden" style="left: 18px; top: 18px;">
-          <div id="refHeader" class="ref-header">
-            <span>📌 Referência</span>
-            <div class="ref-header-btns">
-              <button id="btnRefCollapse" title="Minimizar">▾</button>
-              <button id="btnRefClose" title="Fechar">✕</button>
-            </div>
-          </div>
-          <div id="refBody" class="ref-body">
-            <div id="refEmpty" class="ref-empty">
-              <p>Abra uma imagem de referência para copiar. Ela nunca entra na arte salva!</p>
-              <button id="btnRefPickEmpty" class="pill-btn primary-solid">Escolher imagem</button>
-            </div>
-            <div id="refPreviewWrap" class="ref-preview-wrap hidden">
-              <canvas id="refCanvas" title="Clique para capturar a cor da referência"></canvas>
-              <small class="ref-hint">Clique na foto para capturar a cor • Arraste o topo</small>
-              <div class="ref-controls">
-                <button id="btnRefChange" title="Trocar imagem">🖼️</button>
-                <button id="btnRefZoomOut" title="Afastar">−</button>
-                <button id="btnRefZoomIn" title="Aproximar">+</button>
-                <button id="btnRefFlip" title="Espelhar">⇄</button>
-                <button id="btnRefGray" title="Preto e branco (valores)">◑</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- DOCK LATERAL DIREITO (CAMADAS / PINCÉIS / COR / OPÇÕES) -->
-      <aside id="rightDock" class="right-dock">
-        <div class="dock-tabs">
-          <button class="dock-tab active" data-tab="layers">Camadas</button>
-          <button class="dock-tab" data-tab="brushes">Pincéis</button>
-          <button class="dock-tab" data-tab="color">Cor</button>
-          <button class="dock-tab" data-tab="options">Opções</button>
-        </div>
-        <div id="dockLayers" class="dock-panel active"></div>
-        <div id="dockBrushes" class="dock-panel"></div>
-        <div id="dockColor" class="dock-panel"></div>
-        <div id="dockOptions" class="dock-panel"></div>
-      </aside>
-    </main>
-
-    <!-- BARRA INFERIOR COM TOQUES SEPARADOS -->
-    <footer class="bottombar">
-      <button id="bottomToolBtn" class="status-chip">🖌️ Caneta de pena</button>
-      <button id="bottomColorBtn" class="status-chip">
-        <span id="bottomColorDot" class="color-dot"></span>
-        <span id="bottomSizeOpacity">14px • 100%</span>
-      </button>
-      <button id="bottomLayerBtn" class="status-chip accent-soft">📚 Camada 1</button>
-    </footer>
-  </div>
-
-  <!-- INPUTS OCULTOS PARA ARQUIVOS / CÂMERA / REFERÊNCIA -->
-  <input id="photoFileInput" type="file" accept="image/*" class="hidden" />
-  <input id="cameraFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
-  <input id="refFileInput" type="file" accept="image/*" class="hidden" />
-  <input id="projectFileInput" type="file" accept=".json,.nyart.json" class="hidden" />
-
-  <!-- MODAL GENÉRICO (GALERIA, NOVA TELA, EXTRAIR LINHA, FILTROS, TELA, RÉGUAS, SALVAR COMO, FERRAMENTAS) -->
-  <div id="modalBackdrop" class="modal-backdrop hidden">
-    <div id="modalCard" class="modal-card" role="dialog" aria-modal="true"></div>
-  </div>
-
-  <!-- TOAST -->
-  <div id="toast" class="toast hidden"></div>
-
-  <script src="app.js"></script>
+<div id="stage"><canvas id="cv"></canvas></div>
+<nav id="rail" aria-label="Ferramentas recolhidas">
+<button data-p="menu" title="Menu">☰</button>
+<button data-p="tools" title="Ferramentas">🧰</button>
+<button data-p="brushes" title="Pincéis">🖌️</button>
+<button data-p="color" title="Cor"><div id="colorDot"></div></button>
+<button data-p="layers" title="Camadas">🗂️</button>
+<button data-p="learn" title="Aprender a desenhar">🎓</button>
+<button id="btnUndo" title="Desfazer">↩️</button>
+<button id="btnRedo" title="Refazer">↪️</button>
+</nav>
+<aside id="panel"><div id="panelHead"><h2 id="panelTitle">Nyart</h2><button class="x" id="panelClose">✕</button></div><div id="panelBody"></div></aside>
+<div id="refWrap"><div class="bar"><b>📌 Referência</b><button class="x" id="refClose" style="width:30px;height:30px">✕</button></div><img id="refImg" alt="Imagem de referência"></div>
+<div id="hint">2 dedos: zoom e mover a tela</div>
+<div id="toast"></div>
+<input type="file" id="filePhoto" accept="image/*" hidden>
+<input type="file" id="fileRef" accept="image/*" hidden>
+<input type="file" id="fileBackup" accept="application/json,.json" hidden>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let toastT=null;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
+const BRUSHES=[
+{name:'Lápis macio',cat:'Lápis',hard:.25,alpha:.75,shape:'round',sp:.18},
+{name:'Lápis duro',cat:'Lápis',hard:.8,alpha:.9,shape:'round',sp:.15},
+{name:'Lápis de cor',cat:'Lápis',hard:.45,alpha:.55,shape:'chalk',sp:.2},
+{name:'Grafite esboço',cat:'Lápis',hard:.3,alpha:.5,shape:'chalk',sp:.16},
+{name:'Carvão',cat:'Lápis',hard:.15,alpha:.8,shape:'chalk',sp:.22},
+{name:'Caneta fina',cat:'Caneta',hard:.95,alpha:1,shape:'round',sp:.1},
+{name:'Caneta média',cat:'Caneta',hard:.9,alpha:1,shape:'round',sp:.12},
+{name:'Nanquim',cat:'Caneta',hard:1,alpha:1,shape:'round',sp:.08,press:1},
+{name:'Pincel de linha',cat:'Caneta',hard:.85,alpha:1,shape:'round',sp:.07,press:1},
+{name:'Canetinha',cat:'Caneta',hard:.7,alpha:.85,shape:'flat',sp:.14},
+{name:'Marcador',cat:'Pintura',hard:.6,alpha:.45,shape:'flat',sp:.12},
+{name:'Pincel redondo',cat:'Pintura',hard:.55,alpha:.95,shape:'round',sp:.14},
+{name:'Pincel chato',cat:'Pintura',hard:.75,alpha:.95,shape:'flat',sp:.14},
+{name:'Pincel cerdas',cat:'Pintura',hard:.4,alpha:.8,shape:'bristle',sp:.16},
+{name:'Guache',cat:'Pintura',hard:.85,alpha:1,shape:'round',sp:.13},
+{name:'Óleo',cat:'Pintura',hard:.5,alpha:.9,shape:'bristle',sp:.12},
+{name:'Aquarela leve',cat:'Aquarela',hard:.05,alpha:.22,shape:'round',sp:.2},
+{name:'Aquarela forte',cat:'Aquarela',hard:.12,alpha:.4,shape:'round',sp:.18},
+{name:'Aquarela molhada',cat:'Aquarela',hard:0,alpha:.16,shape:'round',sp:.24},
+{name:'Spray',cat:'Especial',hard:.1,alpha:.7,shape:'spray',sp:.3},
+{name:'Neon',cat:'Especial',hard:.6,alpha:.95,shape:'neon',sp:.1},
+{name:'Glitter',cat:'Especial',hard:.8,alpha:1,shape:'glitter',sp:.35},
+{name:'Corações',cat:'Especial',hard:.9,alpha:1,shape:'heart',sp:.9},
+{name:'Estrelas',cat:'Especial',hard:.9,alpha:1,shape:'star',sp:.9},
+{name:'Bolinhas',cat:'Especial',hard:.9,alpha:.9,shape:'dots',sp:.8},
+{name:'Giz pastel',cat:'Especial',hard:.2,alpha:.65,shape:'chalk',sp:.2}];
+const S={W:1024,H:1280,layers:[],active:null,bgMode:'white',bgColor:'#ffe9f3',tool:'brush',brush:BRUSHES[8],color:'#222222',size:14,opacity:1,stab:35,taperIn:20,taperOut:20,sym:'none',ruler:'none',grid:false,stopLine:true,tol:36,projId:null,projName:'Meu desenho',penSeen:false,palm:true,recent:[],shape:'line',shapeFill:false,text:'',textSize:64,filter:{b:100,c:100,s:100,h:0,blur:0}};
+let view={scale:.5,ox:0,oy:0},selMask=null,preview=null,tf={dx:0,dy:0,scale:1,rot:0};
+const cv=$('#cv'),ctx=cv.getContext('2d');let uid=1;
+function mkCanvas(w,h){const c=document.createElement('canvas');c.width=w||S.W;c.height=h||S.H;return c}
+function newLayer(name,below){const l={id:uid++,name:name||('Camada '+(S.layers.length+1)),canvas:mkCanvas(),visible:true,locked:false,opacity:1};const i=S.layers.findIndex(x=>x.id===S.active);if(below&&i>=0)S.layers.splice(i,0,l);else if(i>=0)S.layers.splice(i+1,0,l);else S.layers.push(l);S.active=l.id;return l}
+function act(){return S.layers.find(l=>l.id===S.active)||S.layers[S.layers.length-1]}
+function hexRgb(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
+function composite(withBg){const c=mkCanvas(),g=c.getContext('2d');if(withBg&&S.bgMode!=='transparent'){g.fillStyle=S.bgMode==='white'?'#ffffff':S.bgColor;g.fillRect(0,0,S.W,S.H)}for(const l of S.layers){if(!l.visible)continue;g.globalAlpha=l.opacity;g.drawImage(l.canvas,0,0)}g.globalAlpha=1;return c}
+function fit(){const r=$('#stage').getBoundingClientRect();view.scale=Math.min((r.width-70)/S.W,(r.height-30)/S.H);view.ox=(r.width-S.W*view.scale)/2+24;view.oy=(r.height-S.H*view.scale)/2;render()}
+function render(){const r=$('#stage').getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);if(cv.width!==Math.round(r.width*d)){cv.width=r.width*d;cv.height=r.height*d}ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#3a3f4a';ctx.fillRect(0,0,r.width,r.height);ctx.save();ctx.translate(view.ox,view.oy);ctx.scale(view.scale,view.scale);ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=24/view.scale;ctx.fillStyle='#fff';ctx.fillRect(0,0,S.W,S.H);ctx.shadowBlur=0;ctx.beginPath();ctx.rect(0,0,S.W,S.H);ctx.clip();
+if(S.bgMode==='transparent'){const s=32;for(let y=0;y<S.H/s;y++)for(let x=0;x<S.W/s;x++){ctx.fillStyle=(x+y)%2?'#cfcfcf':'#ffffff';ctx.fillRect(x*s,y*s,s,s)}}else{ctx.fillStyle=S.bgMode==='white'?'#ffffff':S.bgColor;ctx.fillRect(0,0,S.W,S.H)}
+for(const l of S.layers){if(!l.visible)continue;ctx.globalAlpha=l.opacity;if(S.tool==='transform'&&l.id===S.active){ctx.save();ctx.translate(S.W/2+tf.dx,S.H/2+tf.dy);ctx.rotate(tf.rot*Math.PI/180);ctx.scale(tf.scale,tf.scale);ctx.drawImage(l.canvas,-S.W/2,-S.H/2);ctx.restore()}else ctx.drawImage(l.canvas,0,0)}
+ctx.globalAlpha=1;if(selMask){ctx.globalAlpha=.45;ctx.drawImage(selMask,0,0);ctx.globalAlpha=1}
+if(preview)drawShape(ctx,preview);
+if(S.grid){ctx.strokeStyle='rgba(0,150,255,.35)';ctx.lineWidth=1/view.scale;ctx.beginPath();for(let x=0;x<=S.W;x+=S.W/8){ctx.moveTo(x,0);ctx.lineTo(x,S.H)}for(let y=0;y<=S.H;y+=S.H/8){ctx.moveTo(0,y);ctx.lineTo(S.W,y)}ctx.stroke()}
+if(S.sym!=='none'){ctx.strokeStyle='rgba(255,60,140,.6)';ctx.setLineDash([10/view.scale,8/view.scale]);ctx.lineWidth=2/view.scale;ctx.beginPath();if(S.sym==='v'||S.sym==='both'||S.sym==='radial'){ctx.moveTo(S.W/2,0);ctx.lineTo(S.W/2,S.H)}if(S.sym==='h'||S.sym==='both'||S.sym==='radial'){ctx.moveTo(0,S.H/2);ctx.lineTo(S.W,S.H/2)}ctx.stroke();ctx.setLineDash([])}
+ctx.restore();ctx.strokeStyle='rgba(0,0,0,.35)';ctx.strokeRect(view.ox,view.oy,S.W*view.scale,S.H*view.scale)}
+let hist=[],future=[];
+function serialize(){return JSON.stringify({v:1,W:S.W,H:S.H,bgMode:S.bgMode,bgColor:S.bgColor,active:S.active,projId:S.projId,projName:S.projName,layers:S.layers.map(l=>({id:l.id,name:l.name,visible:l.visible,locked:l.locked,opacity:l.opacity,img:l.canvas.toDataURL('image/png')}))})}
+function deserialize(json,done){const d=typeof json==='string'?JSON.parse(json):json;S.W=d.W;S.H=d.H;S.bgMode=d.bgMode||'white';S.bgColor=d.bgColor||'#ffe9f3';S.projId=d.projId||null;S.projName=d.projName||'Meu desenho';S.layers=[];let left=d.layers.length;if(!left){newLayer('Camada 1');fit();if(done)done();return}d.layers.forEach(ld=>{const l={id:ld.id||uid++,name:ld.name,canvas:mkCanvas(),visible:ld.visible!==false,locked:!!ld.locked,opacity:ld.opacity==null?1:ld.opacity};uid=Math.max(uid,l.id+1);S.layers.push(l);const im=new Image();im.onload=()=>{l.canvas.getContext('2d').drawImage(im,0,0);if(--left===0){S.active=d.active&&S.layers.some(x=>x.id===d.active)?d.active:S.layers[S.layers.length-1].id;fit();if(done)done()}};im.onerror=()=>{if(--left===0){S.active=S.layers[S.layers.length-1].id;fit();if(done)done()}};im.src=ld.img})}
+function pushHist(){try{hist.push(serialize());if(hist.length>14)hist.shift();future=[]}catch(e){}}
+function undo(){if(!hist.length)return toast('Nada para desfazer');future.push(serialize());deserialize(hist.pop(),()=>toast('Desfeito ↩️'))}
+function redo(){if(!future.length)return toast('Nada para refazer');hist.push(serialize());deserialize(future.pop(),()=>toast('Refeito ↪️'))}
+let autoT=null;function autosave(){clearTimeout(autoT);autoT=setTimeout(()=>{try{localStorage.setItem('nyart_auto',serialize())}catch(e){}},900)}
+function afterChange(){render();autosave();if(panelKind==='layers')showPanel('layers',true)}
+function guard(){const l=act();if(!l)return true;if(l.locked){toast('🔒 Esta camada está trancada. Destranca no olhinho/cadeado das camadas.');return true}if(!l.visible){toast('👁️ Esta camada está oculta. Mostra ela nas camadas para desenhar.');return true}return false}
+function symPts(x,y){const p=[[x,y]];if(S.sym==='v'||S.sym==='both'||S.sym==='radial')p.push([S.W-x,y]);if(S.sym==='h'||S.sym==='both'||S.sym==='radial')p.push([x,S.H-y]);if(S.sym==='both'||S.sym==='radial')p.push([S.W-x,S.H-y]);return p}
+function stampOne(g,x,y,r,brush,erase){const[rgbR,rgbG,rgbB]=hexRgb(S.color);const a=(brush?brush.alpha:1)*S.opacity;g.save();if(erase){g.globalCompositeOperation='destination-out'}g.globalAlpha=a;
+const shape=erase?'round':(brush?brush.shape:'round');
+if(shape==='spray'){g.fillStyle=S.color;for(let i=0;i<26;i++){const t=Math.random()*6.283,d=Math.sqrt(Math.random())*r;g.fillRect(x+Math.cos(t)*d,y+Math.sin(t)*d,2,2)}}
+else if(shape==='glitter'){const cols=['#ffd700','#ff5f9e','#7ee0ff','#b6ff7e','#c99aff','#ffffff'];for(let i=0;i<14;i++){g.fillStyle=cols[(Math.random()*cols.length)|0];const t=Math.random()*6.283,d=Math.random()*r;g.beginPath();g.arc(x+Math.cos(t)*d,y+Math.sin(t)*d,Math.max(1.5,r*.09),0,6.283);g.fill()}}
+else if(shape==='heart'||shape==='star'){g.fillStyle=S.color;g.translate(x,y);g.beginPath();if(shape==='heart'){g.moveTo(0,r*.75);g.bezierCurveTo(-r*1.2,0,-r*.55,-r*.95,0,-r*.35);g.bezierCurveTo(r*.55,-r*.95,r*1.2,0,0,r*.75)}else{for(let i=0;i<10;i++){const t=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;const px=Math.cos(t)*rr,py=Math.sin(t)*rr;i?g.lineTo(px,py):g.moveTo(px,py)}g.closePath()}g.fill()}
+else if(shape==='dots'){g.fillStyle=S.color;g.beginPath();g.arc(x,y,r*.55,0,6.283);g.fill()}
+else if(shape==='chalk'){g.fillStyle=S.color;for(let i=0;i<22;i++){const t=Math.random()*6.283,d=Math.sqrt(Math.random())*r;g.globalAlpha=a*(.25+Math.random()*.6);g.fillRect(x+Math.cos(t)*d,y+Math.sin(t)*d,2.2,2.2)}}
+else if(shape==='bristle'){g.strokeStyle=S.color;g.lineCap='round';for(let i=-3;i<=3;i++){g.globalAlpha=a*.55;g.lineWidth=Math.max(1,r*.16);g.beginPath();g.moveTo(x-r*.7,y+i*r*.22);g.lineTo(x+r*.7,y+i*r*.22);g.stroke()}}
+else if(shape==='flat'){g.fillStyle=S.color;g.translate(x,y);g.rotate(-.5);g.beginPath();g.ellipse(0,0,r,r*.42,0,0,6.283);g.fill()}
+else{const hard=erase?.7:(brush?brush.hard:.8);const gr=g.createRadialGradient(x,y,r*hard*.7,x,y,r);gr.addColorStop(0,'rgba('+rgbR+','+rgbG+','+rgbB+',1)');gr.addColorStop(1,'rgba('+rgbR+','+rgbG+','+rgbB+',0)');if(shape==='neon'){g.shadowColor=S.color;g.shadowBlur=r*1.6}g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,6.283);g.fill()}
+g.restore()}
+function stamp(x,y,press,dist){const l=act(),g=l.canvas.getContext('2d');let r=S.size/2;if(S.brush.press&&press>0)r*=clamp(.35+press,0.3,1.3);const taperIn=S.taperIn>0?clamp(dist/(S.taperIn*2.2),.15,1):1;r*=taperIn;r=Math.max(.6,r);
+if(S.tool==='smudge'||S.tool==='blur'){for(const[px,py]of symPts(x,y)){g.save();g.beginPath();g.arc(px,py,r,0,6.283);g.clip();g.globalAlpha=.55;if(S.tool==='blur')g.filter='blur('+Math.max(2,r*.25)+'px)';g.drawImage(l.canvas,S.tool==='smudge'?(lastPt?lastPt.x-px:0)*.6:0,S.tool==='smudge'?(lastPt?lastPt.y-py:0)*.6:0);g.restore()}return}
+for(const[px,py]of symPts(x,y))stampOne(g,px,py,r,S.tool==='eraser'?null:S.brush,S.tool==='eraser')}
+function drawShape(g,p){g.save();g.strokeStyle=S.color;g.fillStyle=S.color;g.lineWidth=Math.max(2,S.size);g.lineCap='round';g.globalAlpha=S.opacity;const{x1,y1,x2,y2,shape}=p;g.beginPath();
+if(shape==='line'){g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+else if(shape==='arrow'){g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const t=Math.atan2(y2-y1,x2-x1),s=18+S.size;g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-Math.cos(t-.45)*s,y2-Math.sin(t-.45)*s);g.moveTo(x2,y2);g.lineTo(x2-Math.cos(t+.45)*s,y2-Math.sin(t+.45)*s);g.stroke()}
+else if(shape==='rect'){g.rect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));S.shapeFill?g.fill():g.stroke()}
+else if(shape==='ellipse'){g.ellipse((x1+x2)/2,(y1+y2)/2,Math.abs(x2-x1)/2,Math.abs(y2-y1)/2,0,0,6.283);S.shapeFill?g.fill():g.stroke()}
+else if(shape==='triangle'){g.moveTo((x1+x2)/2,Math.min(y1,y2));g.lineTo(Math.min(x1,x2),Math.max(y1,y2));g.lineTo(Math.max(x1,x2),Math.max(y1,y2));g.closePath();S.shapeFill?g.fill():g.stroke()}
+else if(shape==='star'){const cx=(x1+x2)/2,cy=(y1+y2)/2,R=Math.max(Math.abs(x2-x1),Math.abs(y2-y1))/2;for(let i=0;i<10;i++){const t=-Math.PI/2+i*Math.PI/5,rr=i%2?R*.45:R;const px=cx+Math.cos(t)*rr,py=cy+Math.sin(t)*rr;i?g.lineTo(px,py):g.moveTo(px,py)}g.closePath();S.shapeFill?g.fill():g.stroke()}
+else if(shape==='heart'){const cx=(x1+x2)/2,cy=(y1+y2)/2,r=Math.max(Math.abs(x2-x1),Math.abs(y2-y1))/2;g.moveTo(cx,cy+r*.8);g.bezierCurveTo(cx-r*1.25,cy,cx-r*.55,cy-r,cx,cy-r*.35);g.bezierCurveTo(cx+r*.55,cy-r,cx+r*1.25,cy,cx,cy+r*.8);S.shapeFill?g.fill():g.stroke()}
+g.restore()}
+function toArt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-view.ox)/view.scale,y:(e.clientY-r.top-view.oy)/view.scale}}
+let pointers=new Map(),drawing=false,lastPt=null,smooth=null,strokeDist=0,gesture=null,lassoPts=[],tfStart=null,rulerDir=null;
+function pinchInfo(){const p=[...pointers.values()];if(p.length<2)return null;return{cx:(p[0].x+p[1].x)/2,cy:(p[0].y+p[1].y)/2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(e.pointerType==='pen')S.penSeen=true;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType});closePanel();
+if(pointers.size===2){drawing=false;const p=pinchInfo();gesture={...p,scale:view.scale,ox:view.ox,oy:view.oy};return}
+if(S.palm&&S.penSeen&&e.pointerType==='touch')return;
+if(e.pointerType==='touch'&&(e.width>46||e.height>46))return;
+const p=toArt(e);
+if(S.tool==='picker'){pickColor(p);return}
+if(S.tool==='bucket'){if(!guard()){pushHist();bucket(p);afterChange()}return}
+if(S.tool==='wand'){wand(p);return}
+if(S.tool==='text'){if(!guard())placeText(p);return}
+if(guard())return;pushHist();drawing=true;lastPt=p;smooth={...p};strokeDist=0;rulerDir=null;lassoPts=[p];
+if(S.tool==='vector'){preview={x1:p.x,y1:p.y,x2:p.x,y2:p.y,shape:S.shape};render()}
+else if(S.tool==='transform'){tfStart={p,dx:tf.dx,dy:tf.dy}}
+else if(S.tool==='lasso'){}
+else stamp(p.x,p.y,e.pressure||0,0),render()});
+cv.addEventListener('pointermove',e=>{if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType});
+if(pointers.size>=2&&gesture){const p=pinchInfo();if(p&&gesture.d>0){view.scale=clamp(gesture.scale*p.d/gesture.d,.06,6);view.ox=gesture.ox+(p.cx-gesture.cx);view.oy=gesture.oy+(p.cy-gesture.cy);render()}return}
+if(!drawing)return;const raw=toArt(e);const k=1-(S.stab/100)*.92;smooth.x+=(raw.x-smooth.x)*k;smooth.y+=(raw.y-smooth.y)*k;let p={...smooth};
+if(S.ruler==='reta'){if(!rulerDir&&Math.hypot(p.x-lastPt.x,p.y-lastPt.y)>24){let t=Math.atan2(p.y-lastPt.y,p.x-lastPt.x);t=Math.round(t/(Math.PI/12))*(Math.PI/12);rulerDir={x:Math.cos(t),y:Math.sin(t),ox:lastPt.x,oy:lastPt.y}}if(rulerDir){const d=(p.x-rulerDir.ox)*rulerDir.x+(p.y-rulerDir.oy)*rulerDir.y;p={x:rulerDir.ox+rulerDir.x*d,y:rulerDir.oy+rulerDir.y*d}}}
+if(S.tool==='vector'&&preview){preview.x2=p.x;preview.y2=p.y;render();return}
+if(S.tool==='transform'&&tfStart){tf.dx=tfStart.dx+(p.x-tfStart.p.x);tf.dy=tfStart.dy+(p.y-tfStart.p.y);render();return}
+if(S.tool==='lasso'){lassoPts.push(p);preview=null;const m=mkCanvas(),g=m.getContext('2d');g.strokeStyle='rgba(255,60,140,.9)';g.lineWidth=3/view.scale;g.setLineDash([8,6]);g.beginPath();lassoPts.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.stroke();selMask=m;render();return}
+const dist=Math.hypot(p.x-lastPt.x,p.y-lastPt.y),step=Math.max(1.5,S.size*(S.brush.sp||.15));let travelled=0;
+while(travelled+step<=dist){travelled+=step;strokeDist+=step;const t=travelled/dist;stamp(lastPt.x+(p.x-lastPt.x)*t,lastPt.y+(p.y-lastPt.y)*t,e.pressure||0,strokeDist)}
+if(dist>0){strokeDist+=dist-travelled;stamp(p.x,p.y,e.pressure||0,strokeDist)}
+lastPt=p;render()});
+function endPointer(e){pointers.delete(e.pointerId);if(pointers.size<2)gesture=null;if(!drawing)return;drawing=false;
+if(S.tool==='vector'&&preview){drawShape(act().canvas.getContext('2d'),preview);preview=null}
+else if(S.tool==='lasso'&&lassoPts.length>2){const m=mkCanvas(),g=m.getContext('2d');g.fillStyle='rgba(0,160,255,.85)';g.beginPath();lassoPts.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.closePath();g.fill();selMask=m;toast('Laço pronto: escolhe apagar ou pintar a seleção.');showPanel('tools')}
+else if(S.taperOut>0&&(S.tool==='brush'||S.tool==='pencil'||S.tool==='special')){/* ponta final suave pelo estabilizador */}
+afterChange()}
+cv.addEventListener('pointerup',endPointer);cv.addEventListener('pointercancel',endPointer);
+cv.addEventListener('wheel',e=>{e.preventDefault();const f=e.deltaY<0?1.12:.89;view.scale=clamp(view.scale*f,.06,6);render()},{passive:false});
+function pickColor(p){const c=composite(true),g=c.getContext('2d');const x=clamp(Math.round(p.x),0,S.W-1),y=clamp(Math.round(p.y),0,S.H-1);const d=g.getImageData(x,y,1,1).data;setColor('#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join(''));toast('Cor pegada com o conta-gotas 💧 '+S.color);S.tool='brush'}
+function setColor(c){S.color=c;$('#colorDot').style.background=c;if(!S.recent.includes(c)){S.recent.unshift(c);S.recent=S.recent.slice(0,12)}}
+function regionMask(p){const comp=composite(false).getContext('2d');const img=comp.getImageData(0,0,S.W,S.H),d=img.data;const sx=clamp(Math.round(p.x),0,S.W-1),sy=clamp(Math.round(p.y),0,S.H-1);const si=(sy*S.W+sx)*4;const tr=d[si],tg=d[si+1],tb=d[si+2],ta=d[si+3];const seen=new Uint8Array(S.W*S.H),mask=new Uint8Array(S.W*S.H),stack=[sx+sy*S.W];seen[sx+sy*S.W]=1;
+function ok(i){const o=i*4;if(S.stopLine){const lum=(d[o]*.3+d[o+1]*.59+d[o+2]*.11);if(d[o+3]>150&&lum<95)return false}return Math.abs(d[o]-tr)<=S.tol&&Math.abs(d[o+1]-tg)<=S.tol&&Math.abs(d[o+2]-tb)<=S.tol&&Math.abs(d[o+3]-ta)<=Math.max(S.tol,60)}
+while(stack.length){const i=stack.pop();if(!ok(i))continue;mask[i]=1;const x=i%S.W,y=(i/S.W)|0;const nb=[];if(x>0)nb.push(i-1);if(x<S.W-1)nb.push(i+1);if(y>0)nb.push(i-S.W);if(y<S.H-1)nb.push(i+S.W);for(const n of nb)if(!seen[n]){seen[n]=1;stack.push(n)}}
+return mask}
+function bucket(p){const mask=regionMask(p),l=act(),g=l.canvas.getContext('2d');const img=g.getImageData(0,0,S.W,S.H),d=img.data;const[r,gg,b]=hexRgb(S.color);const a=Math.round(255*S.opacity);let n=0;for(let i=0;i<mask.length;i++)if(mask[i]){const o=i*4;d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=Math.max(d[o+3],a);n++}g.putImageData(img,0,0);toast(n?'Balde pintou 🪣'+(S.stopLine?' parando na linha':''):'Aqui a linha fechou a área. Tenta dentro do desenho.')}
+function wand(p){const mask=regionMask(p);const m=mkCanvas(),g=m.getContext('2d');const img=g.createImageData(S.W,S.H);for(let i=0;i<mask.length;i++)if(mask[i]){const o=i*4;img.data[o]=0;img.data[o+1]=160;img.data[o+2]=255;img.data[o+3]=220}g.putImageData(img,0,0);selMask=m;render();toast('Varinha selecionou ✨ Agora apaga ou pinta a seleção.');showPanel('tools')}
+function selApply(mode){if(!selMask)return toast('Primeiro seleciona com a varinha ou o laço.');if(guard())return;pushHist();const l=act(),g=l.canvas.getContext('2d');const md=selMask.getContext('2d').getImageData(0,0,S.W,S.H).data;const img=g.getImageData(0,0,S.W,S.H),d=img.data;const[r,gg,b]=hexRgb(S.color);for(let i=0;i<S.W*S.H;i++){if(md[i*4+3]>40){const o=i*4;if(mode==='erase'){d[o+3]=0}else{d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=Math.round(255*S.opacity)}}}g.putImageData(img,0,0);selMask=null;afterChange();toast(mode==='erase'?'Seleção apagada':'Seleção pintada 🎨')}
+function placeText(p){const t=(S.text||'').trim();if(!t)return toast('Escreve o texto no painel de ferramentas primeiro.');pushHist();const g=act().canvas.getContext('2d');g.save();g.fillStyle=S.color;g.globalAlpha=S.opacity;g.font='700 '+S.textSize+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';t.split('\n').forEach((line,i)=>g.fillText(line,p.x,p.y+i*S.textSize*1.15));g.restore();afterChange();toast('Texto colocado ✍️')}
+function applyTransform(){if(guard())return;pushHist();const l=act(),copy=mkCanvas();copy.getContext('2d').drawImage(l.canvas,0,0);const g=l.canvas.getContext('2d');g.clearRect(0,0,S.W,S.H);g.save();g.translate(S.W/2+tf.dx,S.H/2+tf.dy);g.rotate(tf.rot*Math.PI/180);g.scale(tf.scale,tf.scale);g.drawImage(copy,-S.W/2,-S.H/2);g.restore();tf={dx:0,dy:0,scale:1,rot:0};afterChange();toast('Camada transformada ✅')}
+function applyFilter(kind){if(guard())return;pushHist();const l=act(),copy=mkCanvas();copy.getContext('2d').drawImage(l.canvas,0,0);const g=l.canvas.getContext('2d');g.clearRect(0,0,S.W,S.H);const f=S.filter;let css='brightness('+f.b+'%) contrast('+f.c+'%) saturate('+f.s+'%) hue-rotate('+f.h+'deg) blur('+f.blur+'px)';if(kind==='invert')css+=' invert(1)';if(kind==='gray')css+=' grayscale(1)';if(kind==='sepia')css+=' sepia(.8)';g.filter=css;g.drawImage(copy,0,0);g.filter='none';afterChange();toast('Filtro aplicado 🌈')}
+function extractLine(mode){const src=act();if(!src)return;pushHist();const l=newLayer('Linha extraída');const sg=src.canvas.getContext('2d'),img=sg.getImageData(0,0,S.W,S.H),d=img.data;const g=l.canvas.getContext('2d'),out=g.createImageData(S.W,S.H),o=out.data;for(let i=0;i<S.W*S.H;i++){const p=i*4;const lum=(d[p]*.3+d[p+1]*.59+d[p+2]*.11);let a=0;if(mode==='preto')a=clamp(255-lum,0,255);else if(mode==='branco')a=clamp(lum-40,0,255);else a=lum<128?clamp((128-lum)*2,0,255):clamp((lum-128)*1.2,0,180);a=Math.round(a*(d[p+3]/255));o[p]=mode==='branco'?255:(mode==='medio'?110:20);o[p+1]=o[p];o[p+2]=o[p];o[p+3]=a}g.putImageData(out,0,0);afterChange();toast('Linha extraída ('+mode+') ✒️ Pinta numa camada abaixo dela.')}
+function frames(kind){pushHist();const l=newLayer('Quadros');const g=l.canvas.getContext('2d');const m=36,gut=22;g.fillStyle='#ffffff';g.strokeStyle='#222';g.lineWidth=7;let rects=[];const W=S.W-2*m,H=S.H-2*m;
+if(kind===2)rects=[[m,m,W,(H-gut)/2],[m,m+(H-gut)/2+gut,W,(H-gut)/2]];
+else if(kind===3)rects=[[m,m,W,H*.42],[m,m+H*.42+gut,(W-gut)/2,H*.58-gut],[m+(W+gut)/2,m+H*.42+gut,(W-gut)/2,H*.58-gut]];
+else if(kind===4)rects=[[m,m,(W-gut)/2,(H-gut)/2],[m+(W+gut)/2,m,(W-gut)/2,(H-gut)/2],[m,m+(H+gut)/2,(W-gut)/2,(H-gut)/2],[m+(W+gut)/2,m+(H+gut)/2,(W-gut)/2,(H-gut)/2]];
+else rects=[[m,m,W,H]];
+for(const[x,y,w,h]of rects){g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h)}
+S.bgMode='white';afterChange();toast('Quadros criados 🖼️ Desenha nas camadas abaixo dos quadros.')}
+function addPhoto(file){if(!file)return;const url=URL.createObjectURL(file),im=new Image();im.onload=()=>{pushHist();const l=newLayer('Foto');const g=l.canvas.getContext('2d');const sc=Math.max(S.W/im.width,S.H/im.height);const w=im.width*sc,h=im.height*sc;g.drawImage(im,(S.W-w)/2,(S.H-h)/2,w,h);URL.revokeObjectURL(url);afterChange();toast('Foto adicionada como camada 📷')};im.src=url}
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function exportPng(name){const c=composite(true);const fname=(name||S.projName||'nyart').replace(/[^\w\- ]+/g,'').trim()||'nyart';if(window.NyartAndroid&&NyartAndroid.savePng){NyartAndroid.savePng(c.toDataURL('image/png').split(',')[1],fname+'.png');toast('Salvando em Downloads/Nyart 📁')}else c.toBlob(b=>{download(fname+'.png',b);toast('Foto PNG salva 📁')},'image/png')}
+function saveProject(silent){try{const list=JSON.parse(localStorage.getItem('nyart_projects')||'[]');if(!S.projId)S.projId='p'+Date.now();const item={id:S.projId,name:S.projName,date:Date.now(),thumb:composite(true).toDataURL('image/jpeg',.55),data:serialize()};const i=list.findIndex(x=>x.id===S.projId);if(i>=0)list[i]=item;else list.unshift(item);localStorage.setItem('nyart_projects',JSON.stringify(list.slice(0,24)));localStorage.setItem('nyart_auto',serialize());if(!silent)toast('Guardado neste aparelho 💾')}catch(e){toast('Não coube guardar aqui (memória cheia). Salva como foto PNG.')}} 
+function newDrawing(w,h){pushHist();S.W=w||1024;S.H=h||1280;S.layers=[];S.projId=null;S.projName='Meu desenho';S.bgMode='white';selMask=null;newLayer('Pintura');newLayer('Linha');fit();autosave();toast('Desenho novo ✨ Linha em cima, pintura embaixo.')}
+let panelKind=null;
+function closePanel(){$('#panel').classList.remove('open');$('#rail').classList.remove('on');panelKind=null;document.querySelectorAll('#rail button').forEach(b=>b.classList.remove('sel'))}
+$('#panelClose').onclick=closePanel;
+document.querySelectorAll('#rail button[data-p]').forEach(b=>b.onclick=()=>{if(panelKind===b.dataset.p)closePanel();else showPanel(b.dataset.p)});
+$('#btnUndo').onclick=undo;$('#btnRedo').onclick=redo;
+function btn(parent,label,fn,cls){const b=el('button','btn '+(cls||''),label);b.onclick=fn;parent.appendChild(b);return b}
+function slider(parent,label,min,max,val,fn,suffix){const lab=el('label','lab',label+' <span style="color:#ff5f9e">'+val+(suffix||'')+'</span>');parent.appendChild(lab);const i=el('input');i.type='range';i.min=min;i.max=max;i.value=val;i.oninput=()=>{lab.innerHTML=label+' <span style="color:#ff5f9e">'+i.value+(suffix||'')+'</span>';fn(+i.value)};parent.appendChild(i);return i}
+function showPanel(kind,keep){panelKind=kind;const titles={menu:'☰ Menu',tools:'🧰 Ferramentas',brushes:'🖌️ Pincéis',color:'🎨 Cor',layers:'🗂️ Camadas',learn:'🎓 Aprender a desenhar'};$('#panelTitle').textContent=titles[kind]||'Nyart';$('#panel').classList.add('open');$('#rail').classList.add('on');document.querySelectorAll('#rail button').forEach(b=>b.classList.toggle('sel',b.dataset.p===kind));const body=$('#panelBody');const scroll=keep?body.scrollTop:0;body.innerHTML='';({menu:pMenu,tools:pTools,brushes:pBrushes,color:pColor,layers:pLayers,learn:pLearn})[kind](body);body.scrollTop=scroll}
+function pMenu(b){b.appendChild(el('div','note','<b>'+S.projName+'</b> · Nyart 2.1.0<br>Tudo fica recolhido na lateral. Toca num ícone para abrir e toca no desenho para fechar.'));
+btn(b,'✨ Desenho novo',()=>{if(confirm('Começar um desenho novo? Guarda o atual antes se quiseres ficar com ele.')){newDrawing();closePanel()}});
+btn(b,'💾 Guardar neste aparelho',()=>saveProject(),'soft');
+btn(b,'📁 Salvar foto (PNG)',()=>exportPng(),'soft');
+btn(b,'📁 Salvar como…',()=>{const n=prompt('Nome do desenho:',S.projName);if(n){S.projName=n;saveProject(true);exportPng(n);showPanel('menu',true)}});
+btn(b,'🖼️ Adicionar foto',()=>$('#filePhoto').click());
+btn(b,'📄 Duplicar desenho',()=>{S.projId=null;S.projName=S.projName+' (cópia)';saveProject();showPanel('menu',true)});
+btn(b,'↩️ Desfazer',undo);btn(b,'↪️ Refazer',redo);
+b.appendChild(el('h3','sec','📚 Meus desenhos guardados'));
+let list=[];try{list=JSON.parse(localStorage.getItem('nyart_projects')||'[]')}catch(e){}
+if(!list.length)b.appendChild(el('div','note','Ainda não há desenhos guardados. Toca em “Guardar neste aparelho”.'));
+list.forEach(p=>{const row=el('div','proj');row.innerHTML='<img src="'+p.thumb+'" alt=""><div style="flex:1"><b>'+p.name+'</b><br><small>'+new Date(p.date).toLocaleString('pt-BR')+'</small></div>';const open=el('button','ic','Abrir');open.style.width='64px';open.style.fontSize='14px';open.onclick=()=>{pushHist();deserialize(p.data,()=>{closePanel();toast('Desenho aberto 📚')})};const del=el('button','ic','🗑️');del.title='Excluir desenho';del.onclick=()=>{if(confirm('Excluir o desenho “'+p.name+'” deste aparelho?')){localStorage.setItem('nyart_projects',JSON.stringify(list.filter(x=>x.id!==p.id)));showPanel('menu',true)}};row.append(open,del);b.appendChild(row)});
+b.appendChild(el('h3','sec','☁️ Nuvem'));
+b.appendChild(el('div','note warn','<b>A nuvem NÃO sincroniza ainda.</b><br>Falta ligar um projeto Firebase gratuito de verdade: criar o projeto, ativar login e base de dados, pôr a configuração (google-services.json / config web) e as regras de segurança. Sem isso, nada é enviado para a internet.<br><br>Por agora, guarda neste aparelho e faz cópia de segurança em ficheiro:'));
+btn(b,'⬇️ Exportar cópia de segurança',()=>{const data=serialize();if(window.NyartAndroid&&NyartAndroid.saveText){NyartAndroid.saveText(data,'nyart-copia.json')}else download('nyart-copia.json',new Blob([data],{type:'application/json'}));toast('Cópia exportada ⬇️')});
+btn(b,'⬆️ Importar cópia de segurança',()=>$('#fileBackup').click());
+b.appendChild(el('h3','sec','ℹ️ Ajuda e limites honestos'));
+b.appendChild(el('div','note','• 2 dedos: zoom (pinça) e mover a tela. No PC, roda do rato faz zoom.<br>• Palma da mão: se uma caneta for detetada, toques de um dedo são ignorados. Sem caneta, o aparelho não distingue palma de dedo — é um limite genérico, não é rejeição de palma profissional.<br>• Vetor aqui são formas simples (linha, retângulo, estrela…), não curvas editáveis ponto a ponto.<br>• Guardar fica neste aparelho/navegador. Limpar dados do app pode apagar desenhos guardados: exporta cópia ou foto PNG.<br>• Não foi testado no tablet da Tanny.'));
+btn(b,'🗑️ Excluir este desenho',()=>{if(confirm('Excluir este desenho e começar outro?')){if(S.projId){try{const l=JSON.parse(localStorage.getItem('nyart_projects')||'[]');localStorage.setItem('nyart_projects',JSON.stringify(l.filter(x=>x.id!==S.projId)))}catch(e){}}newDrawing();closePanel()}},'danger')}
+const TOOLS=[['brush','🖌️','Pincel'],['pencil','✏️','Lápis / esboço'],['eraser','🧽','Borracha'],['bucket','🪣','Balde / tinteiro'],['picker','💧','Conta-gotas'],['smudge','👆','Borrar'],['blur','🌫️','Desfoque'],['wand','🪄','Varinha'],['lasso','➰','Laço'],['transform','🔀','Transformar'],['filter','🌈','Filtro'],['special','✨','Caneta especial'],['vector','📐','Vetor / formas'],['text','🔤','Texto'],['frames','🖼️','Divisor de quadros'],['canvas','🖥️','Tela']];
+function setTool(t){S.tool=t;if(t==='pencil'){S.brush=BRUSHES[3];S.size=Math.max(4,Math.min(S.size,18))}if(t==='special'){S.brush=BRUSHES.find(x=>x.name==='Neon')}if(t==='brush'&&S.brush.cat==='Especial')S.brush=BRUSHES[8];render()}
+function pTools(b){const g=el('div','grid');TOOLS.forEach(([id,ic,nm])=>{const t=el('button','tool'+(S.tool===id?' sel':''),'<span>'+ic+'</span>'+nm);t.onclick=()=>{setTool(id);if(id==='frames'||id==='canvas'||id==='filter'||id==='transform'||id==='text'||id==='vector'||id==='bucket')showPanel('tools',true);else{closePanel();toast(ic+' '+nm)}};g.appendChild(t)});b.appendChild(g);
+slider(b,'Espessura',1,140,S.size,v=>S.size=v);
+slider(b,'Opacidade',5,100,Math.round(S.opacity*100),v=>S.opacity=v/100,'%');
+if(selMask){b.appendChild(el('h3','sec','✨ Seleção pronta'));btn(b,'🎨 Pintar a seleção',()=>selApply('fill'),'soft');btn(b,'🧽 Apagar a seleção',()=>selApply('erase'));btn(b,'✕ Limpar seleção',()=>{selMask=null;render();showPanel('tools',true)})}
+if(S.tool==='bucket'){b.appendChild(el('h3','sec','🪣 Balde'));const c=el('label','lab');c.innerHTML='<input type="checkbox" '+(S.stopLine?'checked':'')+'> Parar na linha (não atravessar o contorno)';c.querySelector('input').onchange=e=>S.stopLine=e.target.checked;b.appendChild(c);slider(b,'Tolerância da cor',0,120,S.tol,v=>S.tol=v);b.appendChild(el('div','note','Dica: desenha o contorno fechado na camada Linha, escolhe a camada Pintura abaixo e toca dentro com o balde.'))}
+if(S.tool==='text'){b.appendChild(el('h3','sec','🔤 Texto'));const ta=el('textarea');ta.rows=2;ta.placeholder='Escreve aqui…';ta.value=S.text;ta.oninput=()=>S.text=ta.value;b.appendChild(ta);slider(b,'Tamanho da letra',16,220,S.textSize,v=>S.textSize=v);btn(b,'Colocar no meio da tela',()=>{if(!guard())placeText({x:S.W/2,y:S.H/2})},'soft');b.appendChild(el('div','note','Ou fecha o painel e toca onde queres o texto.'))}
+if(S.tool==='vector'){b.appendChild(el('h3','sec','📐 Formas (vetor simples)'));const shapes=[['line','╱ Linha'],['arrow','➡️ Seta'],['rect','▭ Retângulo'],['ellipse','◯ Círculo'],['triangle','△ Triângulo'],['star','⭐ Estrela'],['heart','💗 Coração']];const chips=el('div','chips');shapes.forEach(([id,nm])=>{const c=el('button','chip'+(S.shape===id?' sel':''),nm);c.onclick=()=>{S.shape=id;showPanel('tools',true)};chips.appendChild(c)});b.appendChild(chips);const c=el('label','lab');c.innerHTML='<input type="checkbox" '+(S.shapeFill?'checked':'')+'> Preencher a forma';c.querySelector('input').onchange=e=>S.shapeFill=e.target.checked;b.appendChild(c);b.appendChild(el('div','note','Fecha o painel e arrasta no desenho para criar a forma.'))}
+if(S.tool==='transform'){b.appendChild(el('h3','sec','🔀 Transformar camada: '+act().name));b.appendChild(el('div','note','Arrasta no desenho para mover a camada. Ajusta tamanho e rotação aqui e toca em Aplicar.'));slider(b,'Tamanho',10,300,Math.round(tf.scale*100),v=>{tf.scale=v/100;render()},'%');slider(b,'Rodar',-180,180,tf.rot,v=>{tf.rot=v;render()},'°');btn(b,'✅ Aplicar transformação',applyTransform,'big');btn(b,'↩️ Cancelar',()=>{tf={dx:0,dy:0,scale:1,rot:0};render();showPanel('tools',true)})}
+if(S.tool==='filter'){b.appendChild(el('h3','sec','🌈 Filtro na camada: '+act().name));slider(b,'Brilho',0,200,S.filter.b,v=>S.filter.b=v,'%');slider(b,'Contraste',0,200,S.filter.c,v=>S.filter.c=v,'%');slider(b,'Cor (saturação)',0,250,S.filter.s,v=>S.filter.s=v,'%');slider(b,'Tom (matiz)',-180,180,S.filter.h,v=>S.filter.h=v,'°');slider(b,'Desfoque',0,20,S.filter.blur,v=>S.filter.blur=v);btn(b,'✅ Aplicar filtro',()=>applyFilter(),'big');const r=el('div','row');b.appendChild(r);btn(r,'Preto e branco',()=>applyFilter('gray'));btn(r,'Inverter',()=>applyFilter('invert'));btn(r,'Sépia',()=>applyFilter('sepia'))}
+if(S.tool==='frames'){b.appendChild(el('h3','sec','🖼️ Divisor de quadros'));btn(b,'1 quadro grande',()=>frames(1),'soft');btn(b,'2 quadros (cima / baixo)',()=>frames(2),'soft');btn(b,'3 quadros de banda desenhada',()=>frames(3),'soft');btn(b,'4 quadros (2 × 2)',()=>frames(4),'soft')}
+if(S.tool==='canvas'){b.appendChild(el('h3','sec','🖥️ Tela ('+S.W+' × '+S.H+')'));btn(b,'🔍 Enquadrar a tela',()=>{fit();closePanel()});btn(b,'↔️ Espelhar desenho',()=>{pushHist();S.layers.forEach(l=>{const c=mkCanvas();const g=c.getContext('2d');g.translate(S.W,0);g.scale(-1,1);g.drawImage(l.canvas,0,0);l.canvas=c});afterChange();toast('Desenho espelhado ↔️ Bom para conferir proporções!')});btn(b,'🔄 Rodar tela 90°',()=>{pushHist();const ow=S.W,oh=S.H;S.W=oh;S.H=ow;S.layers.forEach(l=>{const c=mkCanvas();const g=c.getContext('2d');g.translate(S.W/2,S.H/2);g.rotate(Math.PI/2);g.drawImage(l.canvas,-ow/2,-oh/2);l.canvas=c});fit();afterChange()});b.appendChild(el('h3','sec','Tamanho de desenho novo'));[['Retrato 1024×1280',1024,1280],['Quadrado 1200×1200',1200,1200],['Paisagem 1280×960',1280,960],['Story 900×1600',900,1600]].forEach(([nm,w,h])=>btn(b,nm,()=>{if(confirm('Começar desenho novo '+nm+'?')){newDrawing(w,h);closePanel()}}))}}
+let brushCat='Todas';
+function brushThumb(br){const c=el('canvas');c.width=240;c.height=72;const g=c.getContext('2d');const old=S.color;for(let i=0;i<=26;i++){const x=14+i*8.2,y=36+Math.sin(i/26*Math.PI*1.4)*-14;const r=(3+Math.sin(i/26*Math.PI)*9)*(br.shape==='spray'?1.5:1);stampOne(g,x,y,r,br,false)}return c}
+function pBrushes(b){const cats=['Todas','Lápis','Caneta','Pintura','Aquarela','Especial'];const chips=el('div','chips');cats.forEach(c=>{const ch=el('button','chip'+(brushCat===c?' sel':''),c);ch.onclick=()=>{brushCat=c;showPanel('brushes',true)};chips.appendChild(ch)});b.appendChild(chips);
+BRUSHES.filter(br=>brushCat==='Todas'||br.cat===brushCat).forEach(br=>{const row=el('button','brush'+(S.brush===br?' sel':''));row.appendChild(brushThumb(br));row.appendChild(el('span','', '<b>'+br.name+'</b><small>'+br.cat+'</small>'));row.onclick=()=>{S.brush=br;S.tool=br.cat==='Especial'?'special':(br.cat==='Lápis'?'pencil':'brush');showPanel('brushes',true);toast('🖌️ '+br.name)};b.appendChild(row)});
+slider(b,'Espessura',1,140,S.size,v=>S.size=v);slider(b,'Opacidade',5,100,Math.round(S.opacity*100),v=>S.opacity=v/100,'%');
+slider(b,'Estabilizador (linha mais firme)',0,95,S.stab,v=>S.stab=v,'%');
+slider(b,'Ponta no início do traço',0,100,S.taperIn,v=>S.taperIn=v,'%');
+slider(b,'Ponta no fim do traço',0,100,S.taperOut,v=>S.taperOut=v,'%');
+b.appendChild(el('div','note','Estabilizador alto = linha mais lisa e devagar a seguir o dedo/caneta. Começa nos 30–50%.'))}
+function pColor(b){const inp=el('input');inp.type='color';inp.value=S.color;inp.oninput=()=>setColor(inp.value);b.appendChild(inp);
+const pal=['#000000','#444444','#888888','#ffffff','#ff5f9e','#ff2e63','#ff7b54','#ffb26b','#ffd93d','#a8e063','#2ec4b6','#118ab2','#4361ee','#7209b7','#f72585','#8d5524','#c68642','#f1c27d','#ffe9f3','#d8f3dc','#caf0f8','#e0aaff','#5a189a','#073b4c'];
+const sw=el('div','sw');pal.forEach(c=>{const s=el('button');s.style.background=c;s.title=c;s.onclick=()=>{setColor(c);showPanel('color',true)};sw.appendChild(s)});b.appendChild(sw);
+if(S.recent.length){b.appendChild(el('h3','sec','Cores recentes'));const sw2=el('div','sw');S.recent.forEach(c=>{const s=el('button');s.style.background=c;s.onclick=()=>{setColor(c);showPanel('color',true)};sw2.appendChild(s)});b.appendChild(sw2)}
+btn(b,'💧 Conta-gotas: pegar cor do desenho',()=>{S.tool='picker';closePanel();toast('Toca numa cor do desenho 💧')},'soft');
+b.appendChild(el('div','note','Cor atual: <b>'+S.color+'</b>'))}
+function pLayers(b){btn(b,'➕ Camada nova',()=>{pushHist();newLayer();afterChange();toast('Camada nova criada por cima ✨')},'big');
+const r=el('div','row');b.appendChild(r);
+btn(r,'➕ Adicionar outra camada',()=>{pushHist();newLayer();afterChange();toast('Outra camada adicionada ✨')},'soft');
+btn(r,'🖼️ Adicionar foto',()=>$('#filePhoto').click(),'soft');
+btn(b,'🗑️ Excluir camada selecionada',()=>{if(S.layers.length<=1)return toast('Tem de ficar pelo menos uma camada.');if(confirm('Excluir a camada “'+act().name+'”?')){pushHist();S.layers=S.layers.filter(l=>l.id!==S.active);S.active=S.layers[S.layers.length-1].id;afterChange();toast('Camada excluída 🗑️')} } ,'danger');
+b.appendChild(el('div','note','De cima para baixo: a primeira da lista fica por cima no desenho. Toca numa camada para desenhar nela. 👁️ mostra/esconde · 🔒 tranca.'));
+[...S.layers].reverse().forEach(l=>{const row=el('div','layer'+(l.id===S.active?' sel':''));const th=el('canvas');th.width=104;th.height=104;const tg=th.getContext('2d');const sc=Math.min(104/S.W,104/S.H);tg.drawImage(l.canvas,(104-S.W*sc)/2,(104-S.H*sc)/2,S.W*sc,S.H*sc);row.appendChild(th);
+row.appendChild(el('div','nm','<b>'+l.name+'</b><small>'+Math.round(l.opacity*100)+'%'+(l.locked?' · trancada':'')+(l.visible?'':' · oculta')+'</small>'));
+const eye=el('button','ic',l.visible?'👁️':'🚫');eye.title='Mostrar / ocultar camada';eye.onclick=e=>{e.stopPropagation();l.visible=!l.visible;afterChange()};
+const lock=el('button','ic',l.locked?'🔒':'🔓');lock.title='Trancar / destrancar camada';lock.onclick=e=>{e.stopPropagation();l.locked=!l.locked;afterChange()};
+row.append(eye,lock);row.onclick=()=>{S.active=l.id;render();showPanel('layers',true)};row.ondblclick=()=>{const n=prompt('Nome da camada:',l.name);if(n){l.name=n;showPanel('layers',true)}};b.appendChild(row);
+if(l.id===S.active){slider(b,'Opacidade de “'+l.name+'”',5,100,Math.round(l.opacity*100),v=>{l.opacity=v/100;render()},'%');const rr=el('div','row');b.appendChild(rr);
+btn(rr,'⬆️ Subir',()=>{const i=S.layers.indexOf(l);if(i<S.layers.length-1){pushHist();[S.layers[i],S.layers[i+1]]=[S.layers[i+1],S.layers[i]];afterChange()}});
+btn(rr,'⬇️ Descer',()=>{const i=S.layers.indexOf(l);if(i>0){pushHist();[S.layers[i],S.layers[i-1]]=[S.layers[i-1],S.layers[i]];afterChange()}});
+btn(rr,'📄 Duplicar',()=>{pushHist();const n=newLayer(l.name+' cópia');n.canvas.getContext('2d').drawImage(l.canvas,0,0);n.opacity=l.opacity;afterChange()});
+btn(b,'⬇️ Juntar com a camada de baixo',()=>{const i=S.layers.indexOf(l);if(i<=0)return toast('Não há camada abaixo para juntar.');pushHist();const below=S.layers[i-1];const g=below.canvas.getContext('2d');g.globalAlpha=l.opacity;g.drawImage(l.canvas,0,0);g.globalAlpha=1;S.layers.splice(i,1);S.active=below.id;afterChange();toast('Camadas juntas ⬇️')});
+btn(b,'✏️ Mudar nome da camada',()=>{const n=prompt('Nome da camada:',l.name);if(n){l.name=n;showPanel('layers',true)}})}});
+b.appendChild(el('h3','sec','🎨 Fundo do desenho'));
+[['white','⬜ Fundo branco'],['transparent','🏁 Fundo transparente'],['color','🌈 Fundo colorido']].forEach(([m,nm])=>{const c=el('button','chip'+(S.bgMode===m?' sel':''),nm);c.style.margin='3px';c.onclick=()=>{S.bgMode=m;afterChange()};b.appendChild(c)});
+if(S.bgMode==='color'){const inp=el('input');inp.type='color';inp.value=S.bgColor;inp.oninput=()=>{S.bgColor=inp.value;render();autosave()};b.appendChild(inp)}
+b.appendChild(el('h3','sec','✒️ Linha e pintura'));
+btn(b,'✒️ Linha acima (criar/ir para a camada Linha)',()=>lineAbove(),'soft');
+btn(b,'🎨 Pintura abaixo (pintar sem tapar a linha)',()=>paintBelow(),'soft')}
+function lineAbove(){pushHist();let l=S.layers.find(x=>x.name==='Linha');if(!l)l=newLayer('Linha');S.layers=S.layers.filter(x=>x!==l);S.layers.push(l);l.visible=true;S.active=l.id;S.tool='brush';S.brush=BRUSHES[8];afterChange();toast('Camada Linha em cima ✒️')}
+function paintBelow(){pushHist();let line=S.layers.find(x=>x.name==='Linha');if(!line){line=newLayer('Linha');S.layers=S.layers.filter(x=>x!==line);S.layers.push(line)}const l={id:uid++,name:'Pintura',canvas:mkCanvas(),visible:true,locked:false,opacity:1};S.layers.splice(S.layers.indexOf(line),0,l);S.active=l.id;S.tool='bucket';afterChange();toast('Camada Pintura abaixo da linha 🎨 Usa o balde dentro do contorno.')}
+function pLearn(b){b.appendChild(el('div','note','Coisas simples que ajudam muito a aprender: estabilizador, esboço leve, simetria, referência ao lado e pintar por baixo da linha.'));
+slider(b,'Estabilizador (linha mais firme)',0,95,S.stab,v=>S.stab=v,'%');
+btn(b,'✏️ Nova camada de esboço (lápis leve)',()=>{pushHist();const l=newLayer('Esboço');l.opacity=.55;S.tool='pencil';S.brush=BRUSHES[3];setColor('#7aa5c4');afterChange();closePanel();toast('Esboça leve aqui ✏️ Depois faz a linha numa camada acima.')},'soft');
+b.appendChild(el('h3','sec','🪞 Simetria e réguas'));
+const chips=el('div','chips');[['none','Sem simetria'],['v','🪞 Vertical'],['h','↕️ Horizontal'],['both','✚ As duas'],['radial','❄️ Radial 4']].forEach(([id,nm])=>{const c=el('button','chip'+(S.sym===id?' sel':''),nm);c.onclick=()=>{S.sym=id;render();showPanel('learn',true)};chips.appendChild(c)});b.appendChild(chips);
+const chips2=el('div','chips');[['none','Sem régua'],['reta','📏 Régua reta']].forEach(([id,nm])=>{const c=el('button','chip'+(S.ruler===id?' sel':''),nm);c.onclick=()=>{S.ruler=id;showPanel('learn',true);if(id==='reta')toast('Régua reta: o traço fica direito 📏')};chips2.appendChild(c)});
+const gc=el('button','chip'+(S.grid?' sel':''),'▦ Grade');gc.onclick=()=>{S.grid=!S.grid;render();showPanel('learn',true)};chips2.appendChild(gc);b.appendChild(chips2);
+b.appendChild(el('h3','sec','📌 Referência flutuante'));
+btn(b,'🖼️ Escolher imagem de referência',()=>$('#fileRef').click(),'soft');
+slider(b,'Tamanho da referência',90,420,parseInt($('#refWrap').style.width)||190,v=>{$('#refWrap').style.width=v+'px'});
+slider(b,'Transparência da referência',15,100,100,v=>{$('#refImg').style.opacity=v/100},'%');
+btn(b,'🙈 Esconder referência',()=>{$('#refWrap').style.display='none'});
+b.appendChild(el('h3','sec','✒️ Extrair linha de foto/desenho'));
+b.appendChild(el('div','note','Escolhe a camada da foto, toca num botão e nasce uma camada só com as linhas. Depois apaga/esconde a foto e pinta por baixo.'));
+const rr=el('div','row');b.appendChild(rr);btn(rr,'⚫ Preto',()=>extractLine('preto'),'soft');btn(rr,'⚪ Branco',()=>extractLine('branco'),'soft');btn(rr,'◐ Médio',()=>extractLine('medio'),'soft');
+b.appendChild(el('h3','sec','🎨 Pintar sem estragar a linha'));
+btn(b,'✒️ Linha acima',()=>lineAbove(),'soft');btn(b,'🎨 Pintura abaixo',()=>paintBelow(),'soft');
+const c=el('label','lab');c.innerHTML='<input type="checkbox" '+(S.stopLine?'checked':'')+'> Balde para na linha';c.querySelector('input').onchange=e=>S.stopLine=e.target.checked;b.appendChild(c);
+b.appendChild(el('h3','sec','💡 Dicas rápidas'));
+b.appendChild(el('div','note','1. Esboça com formas simples (círculos e caixas).<br>2. Linha por cima, pintura por baixo.<br>3. Espelha o desenho (Ferramentas → Tela) para ver erros.<br>4. Usa a grade e a referência sem copiar por cima: olha, desenha, compara.<br>5. Guarda versões: duplica a camada antes de mudar muito.'))}
+$('#filePhoto').onchange=e=>{addPhoto(e.target.files[0]);e.target.value=''};
+$('#fileRef').onchange=e=>{const f=e.target.files[0];if(!f)return;$('#refImg').src=URL.createObjectURL(f);$('#refWrap').style.display='block';toast('Referência fixada 📌 Arrasta para mover.');e.target.value=''};
+$('#refClose').onclick=()=>{$('#refWrap').style.display='none'};
+(function(){const w=$('#refWrap');let drag=null;w.addEventListener('pointerdown',e=>{drag={x:e.clientX-w.offsetLeft,y:e.clientY-w.offsetTop};w.setPointerCapture(e.pointerId)});w.addEventListener('pointermove',e=>{if(!drag)return;w.style.left=clamp(e.clientX-drag.x,0,innerWidth-80)+'px';w.style.top=clamp(e.clientY-drag.y,0,innerHeight-80)+'px';w.style.right='auto'});w.addEventListener('pointerup',()=>drag=null)})();
+$('#fileBackup').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{pushHist();deserialize(t,()=>{closePanel();toast('Cópia importada ⬆️')})}).catch(()=>toast('Não consegui ler essa cópia.'));e.target.value=''};
+window.addEventListener('resize',render);
+setColor('#222222');
+(function init(){let saved=null;try{saved=localStorage.getItem('nyart_auto')}catch(e){}
+if(saved){try{deserialize(saved,()=>toast('Bem-vinda ao Nyart 2.1.0 🌸 O teu desenho estava guardado.'));return}catch(e){}}
+newLayer('Pintura');newLayer('Linha');fit();setTimeout(()=>toast('Bem-vinda ao Nyart 2.1.0 🌸 Toca nos ícones da lateral.'),400)})();
+</script>
 </body>
 </html>

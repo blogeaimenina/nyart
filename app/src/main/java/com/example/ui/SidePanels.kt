@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.BrushStyle
 import com.example.model.ToolType
-import com.example.viewmodel.EditorState
+import com.example.viewmodel.EditorUiState
 import com.example.viewmodel.NyartViewModel
 
 private val RosaFofo = Color(0xFFFFF0F7)
@@ -95,7 +95,7 @@ private fun PilhaFofa(texto: String, selecionado: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-fun NyartSidePanels(editorState: EditorState, viewModel: NyartViewModel, onPickGalleryImage: () -> Unit) {
+fun NyartSidePanels(editorState: EditorUiState, viewModel: NyartViewModel, onPickGalleryImage: () -> Unit) {
     var ferramentasAbertas by remember { mutableStateOf(false) }
     var camadasAbertas by remember { mutableStateOf(false) }
     val context = LocalContext.current

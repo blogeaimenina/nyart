@@ -1074,14 +1074,15 @@ private fun QuickPill(
 }
 
 
+
 @Composable
 fun EditorScreen(
-    editorState: EditorState,
-    settings: AppSettings,
+    editorState: EditorUiState,
+    settings: AppSettings, isDarkTheme: Boolean,
     viewModel: NyartViewModel,
-    onBack: () -> Unit,
-    onPickGalleryImage: () -> Unit,
-    onSaveAsDocument: (String, String) -> Unit
+    onBackHome: () -> Unit, onOpenSettings: () -> Unit,
+    onPickGalleryImage: () -> Unit, onCaptureCameraImage: () -> Unit, onPickReferenceImage: () -> Unit,
+    onSaveAsDocument: (String, String) -> Unit, onShareImage: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         EditorScreenContent(editorState, settings, viewModel, onBack, onPickGalleryImage, onSaveAsDocument)

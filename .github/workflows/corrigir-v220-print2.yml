@@ -36,9 +36,9 @@ jobs:
           files[p]=t
           p='app/src/main/java/com/example/ui/LayersPanel.kt'; t=read(p)
           if 'onDelete =' not in t:
-              must('onRename = { renamingLayer = layer }' in t,'call LayerRow')
+              must('onRename = { renamingLayer = layer }' in t,'call LayerItemCard')
               t=t.replace('onRename = { renamingLayer = layer }','onRename = { renamingLayer = layer },\n                        onDelete = { onDeleteLayer(layer.id) }',1)
-              i=t.find('fun LayerRow('); must(i>0,'fun LayerRow')
+              i=t.find('fun LayerItemCard('); must(i>0,'fun LayerItemCard')
               j=t.find('onRename',i); must(j>0,'param onRename')
               eol=t.find('\n',j)
               if t[j:eol].rstrip().endswith(','): t=t[:eol]+'\n    onDelete: () -> Unit,'+t[eol:]

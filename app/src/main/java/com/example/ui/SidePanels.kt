@@ -97,7 +97,7 @@ private fun PilhaFofa(texto: String, selecionado: Boolean, onClick: () -> Unit) 
 @Composable
 fun NyartSidePanels(editorState: EditorUiState, viewModel: NyartViewModel, onPickGalleryImage: () -> Unit) {
     var ferramentasAbertas by remember { mutableStateOf(false) }
-    var camadasAbertas by remember { mutableStateOf(false) }
+    var camadasAbertas by remember { mutableStateOf(false) }; var tiposAbertos by remember { mutableStateOf<ToolType?>(null) }
     val context = LocalContext.current
     val cores = listOf(0xFF111827, 0xFFFFFFFF, 0xFFEC4899, 0xFFF472B6, 0xFF8B5CF6, 0xFF6366F1, 0xFF38BDF8, 0xFF34D399, 0xFFFBBF24, 0xFFFB923C, 0xFFEF4444, 0xFF92400E).map { Color(it) }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -114,7 +114,7 @@ fun NyartSidePanels(editorState: EditorUiState, viewModel: NyartViewModel, onPic
                             Text("\u25C0", color = RosaForte, modifier = Modifier.clickable { ferramentasAbertas = false }.padding(4.dp))
                         }
                         ToolType.entries.forEach { tool ->
-                            PilhaFofa(nomeFerramenta(tool), editorState.selectedTool == tool) { viewModel.selectTool(tool) }
+                            PilhaFofa(nomeFerramenta(tool) + " ›", editorState.selectedTool == tool) { viewModel.selectTool(tool); tiposAbertos = if (tiposAbertos == tool) null else tool }
                         }
                         Text("Canetas e pinc\u00E9is \uD83D\uDC97", fontWeight = FontWeight.Bold, color = TintaRoxa, fontSize = 12.sp)
                         BrushStyle.entries.forEach { brush ->
@@ -142,12 +142,12 @@ fun NyartSidePanels(editorState: EditorUiState, viewModel: NyartViewModel, onPic
                         }, colors = ButtonDefaults.buttonColors(containerColor = RoxoFofo), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                             Text("\u2B06\uFE0F Atualizar app", fontSize = 12.sp)
                         }
-                        Text("v2.2.0 \u00B7 abre a p\u00E1gina da vers\u00E3o mais nova; o Android confirma a instala\u00E7\u00E3o.", fontSize = 10.sp, color = TintaRoxa)
+                        Text("v2.3.0 \u00B7 abre a p\u00E1gina da vers\u00E3o mais nova; o Android confirma a instala\u00E7\u00E3o.", fontSize = 10.sp, color = TintaRoxa)
                     }
                 }
             }
         }
-        // Lateral direita: camadas em miniatura que encolhe/recolhe
+        if (ferramentasAbertas && tiposAbertos != null) { Column(modifier = Modifier.align(Alignment.CenterStart).padding(start = 160.dp).width(168.dp)) { Surface(color = RosaFofo, shape = RoundedCornerShape(18.dp), shadowElevation = 6.dp) { Column(modifier = Modifier.padding(10.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Text("Tipos: " + nomeFerramenta(tiposAbertos!!), fontWeight = FontWeight.Bold, color = RosaForte, modifier = Modifier.weight(1f)); Text("✕", color = RosaForte, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { tiposAbertos = null }.padding(4.dp)) }; if (tiposAbertos == ToolType.BRUSH) { BrushStyle.values().forEach { style -> PilhaFofa(style.displayName, editorState.brushStyle == style) { viewModel.setBrushStyle(style) } } } else { Text("Tamanho ${editorState.brushSize.toInt()}px", fontSize = 12.sp); Slider(value = editorState.brushSize, onValueChange = { viewModel.setBrushSize(it) }, valueRange = 2f..120f, colors = SliderDefaults.colors(thumbColor = RosaForte, activeTrackColor = RosaForte)); Text("Opacidade ${(editorState.brushOpacity * 100).toInt()}%", fontSize = 12.sp); Slider(value = editorState.brushOpacity, onValueChange = { viewModel.setBrushOpacity(it) }, valueRange = 0.05f..1f, colors = SliderDefaults.colors(thumbColor = RosaForte, activeTrackColor = RosaForte)) } } } } }         // Lateral direita: camadas em miniatura que encolhe/recolhe
         Column(modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), horizontalAlignment = Alignment.End) {
             if (!camadasAbertas) {
                 FloatingActionButton(onClick = { camadasAbertas = true }, containerColor = RoxoFofo, contentColor = Color.White, shape = CircleShape) { Text("\uD83D\uDDBC\uFE0F") }

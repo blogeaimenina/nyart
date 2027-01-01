@@ -725,3 +725,29 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .nyart-trash{background:#ffe3ef;border:0;border-radius:999px;width:34px;height:34px;cursor:pointer;font-size:16px;flex:0 0 auto}
 .nyart-update{display:block;width:100%;text-align:left;background:#ec6aa5;color:#fff;font-weight:800;border:0;border-radius:12px;padding:12px;margin:4px 0 8px;cursor:pointer}
 .nyart-close-dock{background:#ffe3ef;border:0;border-radius:999px;width:32px;height:32px;cursor:pointer;font-weight:800;color:#c2437d}
+
+/* nyartToolFlyout v2.3.0 - tipos ao lado da ferramenta, rosinha, camadas escondidas */
+#rightDock:not(.open):not(.mobile-open){display:none!important}
+.tool-btn{position:relative}
+.tool-btn.has-types::after{content:'›';position:absolute;right:1px;top:50%;transform:translateY(-50%);font-size:15px;font-weight:900;color:#ff7eb6;pointer-events:none}
+.tool-btn.flyout-open{background:linear-gradient(135deg,#ff9ec7,#ff5fa2)!important;color:#fff!important;box-shadow:0 6px 16px rgba(255,95,162,.45)}
+#toolFlyout{position:fixed;z-index:90;width:min(302px,calc(100vw - 112px));max-height:calc(100dvh - 148px);overflow:auto;background:linear-gradient(160deg,#fff7fb,#ffe4f1);border:2px solid #ffb3d1;border-radius:20px;box-shadow:0 16px 38px rgba(214,51,132,.30);padding:12px;color:#7a1f4d;font-family:inherit;animation:flyPop .16s ease-out}
+#toolFlyout[hidden]{display:none!important}
+@keyframes flyPop{from{opacity:0;transform:translateX(-8px) scale(.97)}to{opacity:1;transform:none}}
+.fly-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.fly-head b{flex:1;font-size:15px;color:#d63384}
+.fly-close{border:0;width:30px;height:30px;border-radius:50%;background:#fff;color:#d63384;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 2px 8px rgba(214,51,132,.22)}
+.fly-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+#toolFlyout[data-tool=sticker] .fly-grid{grid-template-columns:repeat(6,1fr)}
+#toolFlyout[data-tool=shape] .fly-grid,#toolFlyout[data-tool=frame] .fly-grid,#toolFlyout[data-tool=bucket] .fly-grid{grid-template-columns:repeat(3,1fr)}
+.fly-btn{border:2px solid #ffd0e3;background:#fff;border-radius:14px;padding:9px 6px;color:#7a1f4d;font:inherit;font-size:13px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center}
+.fly-btn:hover{border-color:#ff8fbf;background:#fff0f7}
+.fly-btn.active{background:linear-gradient(135deg,#ff8fbf,#ff4f9a);border-color:#ff4f9a;color:#fff;box-shadow:0 6px 14px rgba(255,79,154,.38)}
+#toolFlyout[data-tool=sticker] .fly-btn{min-height:42px;font-size:20px;padding:5px 2px}
+.fly-note{font-size:13px;line-height:1.45;background:#fff;border:2px dashed #ffb3d1;border-radius:14px;padding:10px;margin-top:8px}
+.fly-sliders{margin-top:12px;background:#fff;border:2px solid #ffd0e3;border-radius:14px;padding:10px}
+.fly-sliders label{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#d63384;margin:6px 0 2px}
+.fly-sliders input{width:100%;accent-color:#ff4f9a}
+.fly-extra{margin-top:10px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.fly-extra .fly-btn{min-height:44px}
+@media (max-width:640px){#toolFlyout{width:min(272px,calc(100vw - 100px))}}

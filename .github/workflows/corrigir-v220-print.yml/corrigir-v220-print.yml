@@ -1,0 +1,107 @@
+name: Corrigir Nyart v2.2.0 pelo print
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  corrigir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar correcoes
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          def read(p): return pathlib.Path(p).read_text(encoding='utf-8')
+          def must(cond,msg):
+              if not cond: print('FALHOU:',msg); sys.exit(1)
+          files={}
+          p='app/src/main/java/com/example/ui/EditorScreen.kt'; t=read(p)
+          if 'Atualizar aplicativo' not in t:
+              t=t.replace('package com.example.ui','package com.example.ui\n\nimport androidx.compose.ui.platform.LocalUriHandler',1)
+              m=re.search(r'(var showMenu by remember \{ mutableStateOf\(false\) \}\n)',t); must(m,'showMenu')
+              t=t[:m.end()]+'    val uriHandler = LocalUriHandler.current\n'+t[m.end():]
+              m=re.search(r'(DropdownMenu\(expanded = showMenu[^\{]*\{\n)',t); must(m,'DropdownMenu')
+              item='''        DropdownMenuItem(text = { Text("\U0001f504 Atualizar aplicativo") }, onClick = { showMenu = false; uriHandler.openUri("https://github.com/blogeaimenina/nyart/releases/download/v2.2.0/Nyart-v2.2.0.apk") })\n        HorizontalDivider()\n'''
+              t=t[:m.end()]+item+t[m.end():]
+          if 'showDockPanel' not in t:
+              m=re.search(r'(var activeDockTab[^\n]*\n)',t); must(m,'activeDockTab')
+              t=t[:m.end()]+'    var showDockPanel by remember { mutableStateOf(false) }\n'+t[m.end():]
+              must('activeDockTab = tab' in t,'openPanel corpo')
+              t=t.replace('activeDockTab = tab','if (isWideTablet && showDockPanel && activeDockTab == tab) showDockPanel = false else { showDockPanel = true; activeDockTab = tab }',1)
+              idx=t.rfind('if (isWideTablet) {'); must(idx>0,'dock')
+              t=t[:idx]+'if (isWideTablet && showDockPanel) {'+t[idx+len('if (isWideTablet) {'):]
+              t=t.replace('highlighted = isWideTablet && activeDockTab ==','highlighted = isWideTablet && showDockPanel && activeDockTab ==')
+          t=re.sub(r'\n[^\n]*NyartSidePanels\([^\n]*\)','',t)
+          files[p]=t
+          p='app/src/main/java/com/example/ui/LayersPanel.kt'; t=read(p)
+          if 'onDelete =' not in t:
+              must('onRename = { renamingLayer = layer }' in t,'call LayerRow')
+              t=t.replace('onRename = { renamingLayer = layer }','onRename = { renamingLayer = layer },\n                        onDelete = { onDeleteLayer(layer.id) }',1)
+              i=t.find('fun LayerRow('); must(i>0,'fun LayerRow')
+              j=t.find('onRename',i); must(j>0,'param onRename')
+              eol=t.find('\n',j)
+              if t[j:eol].rstrip().endswith(','): t=t[:eol]+'\n    onDelete: () -> Unit,'+t[eol:]
+              else: t=t[:eol]+',\n    onDelete: () -> Unit'+t[eol:]
+              k=t.find('Ocultar ${layer.name}'); must(k>0,'olhinho')
+              start=t.rfind('IconButton(',0,k); must(start>0,'IconButton olho')
+              depth=0; end=None
+              for n in range(start,len(t)):
+                  if t[n]=='(': depth+=1
+                  elif t[n]==')':
+                      depth-=1
+                      if depth==0: end=n+1; break
+              must(end,'fim IconButton')
+              b=t.find('{',end); depth=0; bend=None
+              for n in range(b,len(t)):
+                  if t[n]=='{': depth+=1
+                  elif t[n]=='}':
+                      depth-=1
+                      if depth==0: bend=n+1; break
+              trash='''\n            IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {\n                Icon(Icons.Rounded.Delete, contentDescription = "Excluir ${layer.name}", tint = Color(0xFFE5487A), modifier = Modifier.size(19.dp))\n            }'''
+              t=t[:bend]+trash+t[bend:]
+              if 'import androidx.compose.material.icons.rounded.Delete' not in t:
+                  t=t.replace('package com.example.ui','package com.example.ui\n\nimport androidx.compose.material.icons.rounded.Delete',1)
+          files[p]=t
+          p='app/src/main/java/com/example/ui/Panels.kt'; t=read(p)
+          if 'brushPresetsUi' not in t:
+              if 'kotlin.math.roundToInt' not in t: t=t.replace('package com.example.ui','package com.example.ui\n\nimport kotlin.math.roundToInt',1)
+              m=re.search(r'(val previewInk =[^\n]*\n)',t); must(m,'previewInk')
+              t=t[:m.end()]+'    var selectedPresetName by remember { mutableStateOf<String?>(null) }\n'+t[m.end():]
+              start=t.find('// Lista dos 12'); must(start>0,'lista pinceis')
+              end=t.find('/**',start); must(end>0,'fim BrushPickerPanel')
+              catalog='''        Text("Tipos de caneta", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)\n        brushPresetsUi.groupBy { it.category }.forEach { (category, items) ->\n            Text(category, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))\n            items.forEach { preset ->\n                val isActive = selectedPresetName == preset.name && selectedBrush == preset.style\n                Surface(\n                    onClick = { selectedPresetName = preset.name; onSelectBrush(preset.style); onBrushSizeChange(preset.size); onBrushOpacityChange(preset.opacity) },\n                    shape = RoundedCornerShape(16.dp),\n                    color = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),\n                    border = if (isActive) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,\n                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)\n                ) {\n                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {\n                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {\n                            Text(preset.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))\n                            Text("${preset.size.roundToInt()}px \u2022 ${(preset.opacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n                        }\n                        BrushStrokeThumbnail(brushStyle = preset.style, color = previewInk.copy(alpha = preset.opacity), modifier = Modifier.fillMaxWidth().height(34.dp))\n                    }\n                }\n            }\n        }\n    }\n}\n\n'''
+              t=t[:start]+catalog+t[end:]
+              presets=[('Tinta macia','Canetas','DIP_PEN',5,1),('Tinta dura','Canetas','DIP_PEN',8,.95),('Caneta digital','Canetas','DIGITAL_PEN',7,1),('Feltro fino','Canetas','MARKER',5,.9),('Feltro grosso','Canetas','MARKER',16,.85),('Caneta de gel','Canetas','DIGITAL_PEN',6,.95),('Esferogr\u00e1fica','Canetas','DIP_PEN',4,.8),('Caligrafia','Canetas','DIP_PEN',14,1),('L\u00e1pis HB','L\u00e1pis e giz','PENCIL',5,.75),('L\u00e1pis macio','L\u00e1pis e giz','PENCIL',9,.6),('L\u00e1pis de cor','L\u00e1pis e giz','PENCIL',8,.7),('Carv\u00e3o','L\u00e1pis e giz','CHARCOAL',18,.65),('Giz pastel','L\u00e1pis e giz','SOFT_BRUSH',20,.55),('Pincel macio','Pintura','SOFT_BRUSH',28,.7),('Pincel duro','Pintura','OIL_BRUSH',22,.95),('Aquarela','Pintura','WATERCOLOR',30,.45),('Guache','Pintura','OIL_BRUSH',26,.9),('Acr\u00edlica','Pintura','OIL_BRUSH',20,1),('Aer\u00f3grafo suave','Aer\u00f3grafo e spray','AIRBRUSH',60,.35),('Aer\u00f3grafo forte','Aer\u00f3grafo e spray','AIRBRUSH',45,.65),('Spray','Aer\u00f3grafo e spray','AIRBRUSH',70,.5),('Brilho','Efeitos','GLITTER',18,.9),('N\u00e9on','Efeitos','NEON',12,1),('Borracha macia','Borrachas','ERASER',28,1)]
+              lines=['','private data class BrushPresetUi(val name: String, val category: String, val style: BrushStyle, val size: Float, val opacity: Float)','private val brushPresetsUi = listOf(']
+              for n,c,s,z,o in presets: lines.append(f'    BrushPresetUi("{n}", "{c}", BrushStyle.{s}, {z}f, {o}f),')
+              lines.append(')')
+              t=t.rstrip()+'\n'+'\n'.join(lines)+'\n'
+          files[p]=t
+          p='web/index.html'; t=read(p); t=re.sub(r'Nyart 2\.[0-9.]+','Nyart 2.2.0',t); files[p]=t
+          p='web/style.css'; t=read(p)
+          if 'nyart-print-fix' not in t:
+              t+='''\n/* nyart-print-fix: painel so aparece ao apertar Camadas/Pincel/Cores */\n.right-dock{display:none!important}\n.right-dock.open{display:flex!important}\n.nyart-cat{font-weight:800;color:#c2437d;margin:14px 4px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}\n.nyart-preset{display:block;width:100%;text-align:left;background:#fff5f9;border:2px solid transparent;border-radius:16px;padding:8px 12px;margin:6px 0;cursor:pointer;color:#5b2a3d}\n.nyart-preset.active{border-color:#ec6aa5;background:#ffe3ef}\n.nyart-preset img{width:100%;height:34px;object-fit:cover;display:block}\n.nyart-preset small{float:right;opacity:.75}\n.nyart-trash{background:#ffe3ef;border:0;border-radius:999px;width:34px;height:34px;cursor:pointer;font-size:16px;flex:0 0 auto}\n.nyart-update{display:block;width:100%;text-align:left;background:#ec6aa5;color:#fff;font-weight:800;border:0;border-radius:12px;padding:12px;margin:4px 0 8px;cursor:pointer}\n.nyart-close-dock{background:#ffe3ef;border:0;border-radius:999px;width:32px;height:32px;cursor:pointer;font-weight:800;color:#c2437d}\n'''
+          files[p]=t
+          p='web/app.js'; t=read(p)
+          if 'nyartPrintFix' not in t:
+              ids=re.findall(r"\{\s*id:\s*'([^']+)'",t[:4000]); print('brush ids web:',ids); must(len(ids)>=8,'ids pinceis web')
+              def bid(i): return ids[min(i,len(ids)-1)]
+              presets=[('Tinta macia','Canetas',0,5,100),('Tinta dura','Canetas',0,8,95),('Caneta digital','Canetas',1,7,100),('Feltro fino','Canetas',5,5,90),('Feltro grosso','Canetas',5,16,85),('Caneta de gel','Canetas',1,6,95),('Esferogr\u00e1fica','Canetas',0,4,80),('Caligrafia','Canetas',0,14,100),('L\u00e1pis HB','L\u00e1pis e giz',2,5,75),('L\u00e1pis macio','L\u00e1pis e giz',2,9,60),('L\u00e1pis de cor','L\u00e1pis e giz',2,8,70),('Carv\u00e3o','L\u00e1pis e giz',10,18,65),('Giz pastel','L\u00e1pis e giz',3,20,55),('Pincel macio','Pintura',3,28,70),('Pincel duro','Pintura',4,22,95),('Aquarela','Pintura',7,30,45),('Guache','Pintura',4,26,90),('Acr\u00edlica','Pintura',4,20,100),('Aer\u00f3grafo suave','Aer\u00f3grafo e spray',6,60,35),('Aer\u00f3grafo forte','Aer\u00f3grafo e spray',6,45,65),('Spray','Aer\u00f3grafo e spray',6,70,50),('Brilho','Efeitos',9,18,90),('N\u00e9on','Efeitos',8,12,100),('Borracha macia','Borrachas',11,28,100)]
+              import json
+              pj=json.dumps([{'name':n,'cat':c,'base':bid(i),'size':z,'opacity':o} for n,c,i,z,o in presets],ensure_ascii=False)
+              t+='''\n/* nyartPrintFix v2.2.0 */\n(function(){\nconst PRESETS=__PRESETS__;\nconst dock=document.querySelector('.right-dock');\nlet lastOpen='';\nfunction closeDock(){if(dock){dock.classList.remove('open','mobile-open');lastOpen='';}}\nfunction openDock(label){if(!dock)return false;if(dock.classList.contains('open')&&lastOpen===label){closeDock();return true;}dock.classList.add('open');lastOpen=label;return false;}\ncloseDock();\nif(dock&&!dock.querySelector('.nyart-close-dock')){const b=document.createElement('button');b.className='nyart-close-dock';b.textContent='\u2715';b.title='Fechar painel';b.onclick=closeDock;(dock.querySelector('.dock-tabs')||dock).appendChild(b);}\ndocument.addEventListener('click',function(e){const btn=e.target.closest('button');if(!btn||dock&&dock.contains(btn))return;const label=(btn.textContent||'').trim();if(label.length>=30)return;if(/Camadas/.test(label)){if(openDock('camadas')){e.preventDefault();e.stopPropagation();}}else if(/Pinc/.test(label)){if(openDock('pincel')){e.preventDefault();e.stopPropagation();}}else if(/Cores/.test(label)){if(openDock('cores')){e.preventDefault();e.stopPropagation();}}},true);\nfunction addUpdate(){const first=document.querySelector('[data-menu]');const menu=first?first.parentElement:null;if(!menu||menu.querySelector('.nyart-update'))return;const b=document.createElement('button');b.className='nyart-update';b.textContent='\U0001f504 Atualizar aplicativo';b.onclick=async function(){try{if('caches'in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));}}catch(_){}location.href=location.pathname+'?v=220-'+Date.now();};menu.prepend(b);}\nfunction addTrash(){document.querySelectorAll('.layer-card').forEach(function(card){if(card.querySelector('.nyart-trash'))return;const b=document.createElement('button');b.className='nyart-trash';b.textContent='\U0001f5d1\ufe0f';b.title='Excluir esta camada';b.onclick=function(ev){ev.stopPropagation();card.click();setTimeout(function(){const del=document.querySelector('[title*="Excluir camada"],[aria-label*="Excluir camada"]');if(del)del.click();},60);};card.appendChild(b);});}\nlet applying=false;\nfunction addPresets(){if(applying)return;const item=document.querySelector('.brush-item');if(!item)return;const list=item.parentElement;if(!list||list.querySelector('.nyart-cat'))return;applying=true;const previews={};list.querySelectorAll('.brush-item').forEach(function(el){const img=el.querySelector('img');const id=el.dataset.id||el.dataset.brush||el.dataset.brushId;if(img&&id)previews[id]=img.src;});let html='';let cat='';PRESETS.forEach(function(p,i){if(p.cat!==cat){cat=p.cat;html+='<div class="nyart-cat">'+cat+'</div>';}html+='<button class="nyart-preset" data-i="'+i+'"><b>'+p.name+'</b><small>'+p.size+'px \u2022 '+p.opacity+'%</small>'+(previews[p.base]?'<img src="'+previews[p.base]+'" alt="">':'')+'</button>';});list.innerHTML=html;list.querySelectorAll('.nyart-preset').forEach(function(btn){btn.onclick=function(){const p=PRESETS[+btn.dataset.i];list.querySelectorAll('.nyart-preset').forEach(x=>x.classList.remove('active'));btn.classList.add('active');try{if(typeof state!=='undefined'){state.brush=p.base;state.brushSize=p.size;state.size=p.size;state.brushOpacity=p.opacity;state.opacity=p.opacity;}}catch(_){}const panel=list.closest('.dock-panel')||document;const ranges=panel.querySelectorAll('input[type=range]');if(ranges[0]){ranges[0].value=p.size;ranges[0].dispatchEvent(new Event('input',{bubbles:true}));}if(ranges[1]){ranges[1].value=p.opacity;ranges[1].dispatchEvent(new Event('input',{bubbles:true}));}};});applying=false;}\nfunction fix(){addUpdate();addTrash();addPresets();}\nfix();new MutationObserver(function(){fix();}).observe(document.body,{childList:true,subtree:true});\n})();\n'''.replace('__PRESETS__',pj)
+          files[p]=t
+          p='app/build.gradle.kts'; t=read(p); t=re.sub(r'versionCode\s*=\s*\d+','versionCode = 23',t); t=re.sub(r'versionName\s*=\s*"[^"]+"','versionName = "2.2.0"',t); files[p]=t
+          for p,t in files.items(): pathlib.Path(p).write_text(t,encoding='utf-8'); print('ok',p)
+          PY
+      - name: Conferir JavaScript
+        run: node --check web/app.js
+      - name: Commitar correcao
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          git commit -m "Corrigir Nyart v2.2.0 pelo print: atualizar no Menu, camadas sob demanda, lixeirinha e canetas ibisPaint" || echo "sem mudancas"
+          git push

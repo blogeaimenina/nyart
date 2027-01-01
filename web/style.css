@@ -715,7 +715,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 }
 
 /* nyart-print-fix: painel so aparece ao apertar Camadas/Pincel/Cores */
-.right-dock{display:none!important}
+.right-dock{display:none!important;position:fixed;right:0;top:0;height:100dvh;z-index:80;box-shadow:-12px 0 32px rgba(194,67,125,.25)}
 .right-dock.open{display:flex!important}
 .nyart-cat{font-weight:800;color:#c2437d;margin:14px 4px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
 .nyart-preset{display:block;width:100%;text-align:left;background:#fff5f9;border:2px solid transparent;border-radius:16px;padding:8px 12px;margin:6px 0;cursor:pointer;color:#5b2a3d}

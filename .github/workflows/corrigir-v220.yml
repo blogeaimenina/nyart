@@ -1,0 +1,361 @@
+name: Corrigir Nyart v2.2.0 (design anterior + laterais)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  corrigir-e-publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restaurar design v2.0.0 e acrescentar laterais fofas
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          root = pathlib.Path('.')
+          def show(refpath):
+              return subprocess.check_output(['git','show',refpath])
+          # Volta o app nativo bonitinho rosa/roxo e a web anterior (nada de interface simplificada)
+          (root/'app/src/main/java/com/example/MainActivity.kt').write_bytes(show('v2.0.0:app/src/main/java/com/example/MainActivity.kt'))
+          (root/'web/index.html').write_bytes(show('v2.0.0:web/index.html'))
+          # Versão nova por cima
+          bg = root/'app/build.gradle.kts'
+          t = bg.read_text()
+          t = re.sub(r'versionCode\s*=\s*\d+', 'versionCode = 22', t)
+          t = re.sub(r'versionName\s*=\s*"[^"]*"', 'versionName = "2.2.0"', t)
+          bg.write_text(t)
+          bw = root/'.github/workflows/build.yml'
+          if bw.exists():
+              bw.write_text(bw.read_text().replace('v2.1.0','v2.2.0'))
+          # Cor de fundo da camada (preserva o desenho por cima)
+          vm = root/'app/src/main/java/com/example/viewmodel/NyartViewModel.kt'
+          v = vm.read_text()
+          if 'setLayerBackgroundColor' not in v:
+              undo = 'pushUndoSnapshot()' if 'fun pushUndoSnapshot' in v else ('pushUndo()' if 'fun pushUndo(' in v else '')
+              fn = '''
+              fun setLayerBackgroundColor(id: String, color: Int) {
+                  val layer = _editor.value.layers.firstOrNull { it.id == id } ?: return
+                  if (layer.isLocked) { showMessage("Camada travada \uD83D\uDD12"); return }
+                  ''' + undo + '''
+                  val bmp = Bitmap.createBitmap(layer.bitmap.width, layer.bitmap.height, Bitmap.Config.ARGB_8888)
+                  val c = android.graphics.Canvas(bmp)
+                  c.drawColor(color)
+                  c.drawBitmap(layer.bitmap, 0f, 0f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG))
+                  _editor.update { st -> st.copy(layers = st.layers.map { if (it.id == id) it.copy(bitmap = bmp) else it }) }
+                  scheduleAutosave()
+                  showMessage("Fundo da camada pintado \uD83D\uDC97")
+              }
+
+              '''
+              v = v.replace('fun addColoredLayer', fn + 'fun addColoredLayer', 1)
+              vm.write_text(v)
+          # Painel original intacto; laterais recolhíveis por cima, em arquivo novo
+          ed = root/'app/src/main/java/com/example/ui/EditorScreen.kt'
+          e = ed.read_text()
+          if 'fun EditorScreenContent(' not in e:
+              e = e.replace('fun EditorScreen(', 'fun EditorScreenContent(', 1)
+              e += '''
+
+          @Composable
+          fun EditorScreen(
+              editorState: EditorState,
+              settings: AppSettings,
+              viewModel: NyartViewModel,
+              onBack: () -> Unit,
+              onPickGalleryImage: () -> Unit,
+              onSaveAsDocument: (String, String) -> Unit
+          ) {
+              Box(modifier = Modifier.fillMaxSize()) {
+                  EditorScreenContent(editorState, settings, viewModel, onBack, onPickGalleryImage, onSaveAsDocument)
+                  NyartSidePanels(editorState, viewModel, onPickGalleryImage)
+              }
+          }
+          '''
+              ed.write_text(e)
+          side = r'''
+          package com.example.ui
+
+          import android.content.Intent
+          import android.net.Uri
+          import androidx.compose.foundation.Image
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.border
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.horizontalScroll
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.asImageBitmap
+          import androidx.compose.ui.graphics.toArgb
+          import androidx.compose.ui.layout.ContentScale
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.style.TextOverflow
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import com.example.model.BrushStyle
+          import com.example.model.ToolType
+          import com.example.viewmodel.EditorState
+          import com.example.viewmodel.NyartViewModel
+
+          private val RosaFofo = Color(0xFFFFF0F7)
+          private val RosaForte = Color(0xFFEC4899)
+          private val RoxoFofo = Color(0xFF8B5CF6)
+          private val TintaRoxa = Color(0xFF5B21B6)
+
+          private fun nomeFerramenta(t: ToolType): String = when (t.name) {
+              "BRUSH" -> "\uD83D\uDD8C\uFE0F Pincel"
+              "ERASER" -> "\uD83E\uDDFD Borracha"
+              "FILL" -> "\uD83E\uDEA3 Tinteiro"
+              "EYEDROPPER" -> "\uD83D\uDCA7 Conta-gotas"
+              "SMUDGE" -> "\uD83C\uDF2B\uFE0F Desfoque"
+              "BLUR" -> "\uD83C\uDF2B\uFE0F Desfoque"
+              "LINE" -> "\uD83D\uDCCF Linha"
+              "RECTANGLE" -> "\u2B1B Ret\u00E2ngulo"
+              "CIRCLE" -> "\u2B55 C\u00EDrculo"
+              "TEXT" -> "\uD83D\uDD24 Texto"
+              "MOVE" -> "\u270B Mover"
+              "SELECT" -> "\u2702\uFE0F Sele\u00E7\u00E3o"
+              else -> t.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+          }
+
+          private fun nomePincel(b: BrushStyle): String = when (b.name) {
+              "PENCIL" -> "\u270F\uFE0F L\u00E1pis"
+              "MECHANICAL_PENCIL" -> "\u270F\uFE0F Lapiseira"
+              "COLORED_PENCIL" -> "\uD83C\uDF08 L\u00E1pis de cor"
+              "PEN" -> "\uD83D\uDD8A\uFE0F Caneta"
+              "BALLPOINT" -> "\uD83D\uDD8A\uFE0F Esferogr\u00E1fica"
+              "GEL_PEN" -> "\u2728 Caneta gel"
+              "FOUNTAIN_PEN" -> "\uD83E\uDEB6 Tinteiro"
+              "BRUSH_PEN" -> "\uD83D\uDD8C\uFE0F Brush pen"
+              "CALLIGRAPHY" -> "\uD83D\uDCDC Caligrafia"
+              "MARKER" -> "\uD83D\uDD8D\uFE0F Marcador"
+              "HIGHLIGHTER" -> "\uD83D\uDCA1 Marca-texto"
+              "BRUSH" -> "\uD83D\uDD8C\uFE0F Pincel"
+              "WATERCOLOR" -> "\uD83D\uDCA7 Aquarela"
+              "OIL_PAINT" -> "\uD83C\uDFA8 \u00D3leo"
+              "ACRYLIC" -> "\uD83C\uDFA8 Acr\u00EDlica"
+              "GOUACHE" -> "\uD83C\uDFA8 Guache"
+              "AIRBRUSH" -> "\uD83D\uDCA8 Aer\u00F3grafo"
+              "SPRAY" -> "\uD83D\uDCA8 Spray"
+              "CHARCOAL" -> "\uD83D\uDDA4 Carv\u00E3o"
+              "PASTEL" -> "\uD83C\uDF38 Pastel"
+              "CRAYON" -> "\uD83D\uDD8D\uFE0F Giz de cera"
+              "GLITTER" -> "\u2728 Glitter"
+              "NEON" -> "\uD83D\uDC9C Neon"
+              "PIXEL" -> "\uD83D\uDC7E Pixel"
+              else -> b.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+          }
+
+          @Composable
+          private fun PilhaFofa(texto: String, selecionado: Boolean, onClick: () -> Unit) {
+              Box(
+                  modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                      .background(if (selecionado) RosaForte else Color.White)
+                      .border(1.dp, Color(0xFFF9A8D4), RoundedCornerShape(14.dp))
+                      .clickable { onClick() }.padding(horizontal = 8.dp, vertical = 6.dp)
+              ) {
+                  Text(texto, fontSize = 12.sp, fontWeight = if (selecionado) FontWeight.Bold else FontWeight.Normal,
+                      color = if (selecionado) Color.White else TintaRoxa, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              }
+          }
+
+          @Composable
+          fun NyartSidePanels(editorState: EditorState, viewModel: NyartViewModel, onPickGalleryImage: () -> Unit) {
+              var ferramentasAbertas by remember { mutableStateOf(false) }
+              var camadasAbertas by remember { mutableStateOf(false) }
+              val context = LocalContext.current
+              val cores = listOf(0xFF111827, 0xFFFFFFFF, 0xFFEC4899, 0xFFF472B6, 0xFF8B5CF6, 0xFF6366F1, 0xFF38BDF8, 0xFF34D399, 0xFFFBBF24, 0xFFFB923C, 0xFFEF4444, 0xFF92400E).map { Color(it) }
+              Box(modifier = Modifier.fillMaxSize()) {
+                  // Lateral esquerda: ferramentas que encolhe/recolhe
+                  Column(modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)) {
+                      if (!ferramentasAbertas) {
+                          FloatingActionButton(onClick = { ferramentasAbertas = true }, containerColor = RosaForte, contentColor = Color.White, shape = CircleShape) { Text("\uD83C\uDFA8") }
+                      } else {
+                          Surface(shape = RoundedCornerShape(22.dp), color = RosaFofo, shadowElevation = 8.dp,
+                              modifier = Modifier.width(148.dp).heightIn(max = 560.dp)) {
+                              Column(modifier = Modifier.padding(10.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                  Row(verticalAlignment = Alignment.CenterVertically) {
+                                      Text("\uD83C\uDFA8 Ferramentas", fontWeight = FontWeight.Bold, color = TintaRoxa, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                      Text("\u25C0", color = RosaForte, modifier = Modifier.clickable { ferramentasAbertas = false }.padding(4.dp))
+                                  }
+                                  ToolType.entries.forEach { tool ->
+                                      PilhaFofa(nomeFerramenta(tool), editorState.selectedTool == tool) { viewModel.selectTool(tool) }
+                                  }
+                                  Text("Canetas e pinc\u00E9is \uD83D\uDC97", fontWeight = FontWeight.Bold, color = TintaRoxa, fontSize = 12.sp)
+                                  BrushStyle.entries.forEach { brush ->
+                                      PilhaFofa(nomePincel(brush), editorState.brushStyle == brush) {
+                                          viewModel.selectBrush(brush)
+                                          viewModel.selectTool(ToolType.BRUSH)
+                                      }
+                                  }
+                                  Text("Espessura do tra\u00E7o: ${editorState.brushSize.toInt()}", fontSize = 12.sp, color = TintaRoxa)
+                                  Slider(value = editorState.brushSize, onValueChange = { viewModel.setBrushSize(it) }, valueRange = 1f..120f,
+                                      colors = SliderDefaults.colors(thumbColor = RosaForte, activeTrackColor = RoxoFofo))
+                                  Text("Opacidade da caneta: ${(editorState.brushOpacity * 100).toInt()}%", fontSize = 12.sp, color = TintaRoxa)
+                                  Slider(value = editorState.brushOpacity, onValueChange = { viewModel.setBrushOpacity(it) }, valueRange = 0.05f..1f,
+                                      colors = SliderDefaults.colors(thumbColor = RosaForte, activeTrackColor = RoxoFofo))
+                                  Text("Cor \uD83C\uDF08", fontWeight = FontWeight.Bold, color = TintaRoxa, fontSize = 12.sp)
+                                  Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                      cores.forEach { cor ->
+                                          Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(cor)
+                                              .border(if (editorState.selectedColor == cor) 3.dp else 1.dp, if (editorState.selectedColor == cor) RosaForte else Color(0xFFF9A8D4), CircleShape)
+                                              .clickable { viewModel.selectColor(cor.toArgb()) })
+                                      }
+                                  }
+                                  Button(onClick = {
+                                      context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/blogeaimenina/nyart/releases/latest")))
+                                  }, colors = ButtonDefaults.buttonColors(containerColor = RoxoFofo), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                      Text("\u2B06\uFE0F Atualizar app", fontSize = 12.sp)
+                                  }
+                                  Text("v2.2.0 \u00B7 abre a p\u00E1gina da vers\u00E3o mais nova; o Android confirma a instala\u00E7\u00E3o.", fontSize = 10.sp, color = TintaRoxa)
+                              }
+                          }
+                      }
+                  }
+                  // Lateral direita: camadas em miniatura que encolhe/recolhe
+                  Column(modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), horizontalAlignment = Alignment.End) {
+                      if (!camadasAbertas) {
+                          FloatingActionButton(onClick = { camadasAbertas = true }, containerColor = RoxoFofo, contentColor = Color.White, shape = CircleShape) { Text("\uD83D\uDDBC\uFE0F") }
+                      } else {
+                          Surface(shape = RoundedCornerShape(22.dp), color = RosaFofo, shadowElevation = 8.dp,
+                              modifier = Modifier.width(164.dp).heightIn(max = 560.dp)) {
+                              Column(modifier = Modifier.padding(10.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                  Row(verticalAlignment = Alignment.CenterVertically) {
+                                      Text("\uD83D\uDDBC\uFE0F Camadas", fontWeight = FontWeight.Bold, color = TintaRoxa, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                      Text("\u25B6", color = RosaForte, modifier = Modifier.clickable { camadasAbertas = false }.padding(4.dp))
+                                  }
+                                  Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                      Button(onClick = { viewModel.addTransparentLayer() }, colors = ButtonDefaults.buttonColors(containerColor = RosaForte),
+                                          shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("+ Camada", fontSize = 12.sp) }
+                                      Button(onClick = onPickGalleryImage, colors = ButtonDefaults.buttonColors(containerColor = RoxoFofo),
+                                          shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("\uD83D\uDCF7 Foto", fontSize = 12.sp) }
+                                  }
+                                  Text("Ao adicionar desenho/foto, escolha \u201CExtrair linhas\u201D: a linha fica em cima e voc\u00EA pinta na camada de baixo. \uD83D\uDC97", fontSize = 10.sp, color = TintaRoxa)
+                                  editorState.layers.asReversed().forEach { layer ->
+                                      val ativa = layer.id == editorState.activeLayerId
+                                      Surface(shape = RoundedCornerShape(16.dp), color = if (ativa) Color(0xFFFCE7F3) else Color.White,
+                                          modifier = Modifier.fillMaxWidth().border(if (ativa) 2.dp else 1.dp, if (ativa) RosaForte else Color(0xFFF9A8D4), RoundedCornerShape(16.dp))
+                                              .clickable { viewModel.selectLayer(layer.id) }) {
+                                          Column(modifier = Modifier.padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                              Image(bitmap = layer.bitmap.asImageBitmap(), contentDescription = layer.name,
+                                                  contentScale = ContentScale.Crop,
+                                                  modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(10.dp)).background(Color.White))
+                                              Text(layer.name, fontSize = 11.sp, fontWeight = if (ativa) FontWeight.Bold else FontWeight.Normal,
+                                                  color = TintaRoxa, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                              Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                                  Text(if (layer.isVisible) "\uD83D\uDC41\uFE0F" else "\uD83D\uDE48", modifier = Modifier.clickable { viewModel.toggleLayerVisibility(layer.id) }.padding(3.dp))
+                                                  Text(if (layer.isLocked) "\uD83D\uDD12" else "\uD83D\uDD13", modifier = Modifier.clickable { viewModel.toggleLayerLock(layer.id) }.padding(3.dp))
+                                                  Text("\uD83D\uDDD1\uFE0F", modifier = Modifier.clickable { viewModel.deleteLayer(layer.id) }.padding(3.dp))
+                                              }
+                                              if (ativa) {
+                                                  Text("Opacidade da camada: ${(layer.opacity * 100).toInt()}%", fontSize = 10.sp, color = TintaRoxa)
+                                                  Slider(value = layer.opacity, onValueChange = { viewModel.setLayerOpacity(layer.id, it) }, valueRange = 0.05f..1f,
+                                                      colors = SliderDefaults.colors(thumbColor = RosaForte, activeTrackColor = RoxoFofo))
+                                                  Text("Cor de fundo da camada \uD83C\uDFA8", fontSize = 10.sp, color = TintaRoxa)
+                                                  Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                      cores.forEach { cor ->
+                                                          Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(cor)
+                                                              .border(1.dp, Color(0xFFF9A8D4), CircleShape)
+                                                              .clickable { viewModel.setLayerBackgroundColor(layer.id, cor.toArgb()) })
+                                                      }
+                                                  }
+                                                  Button(onClick = { viewModel.addColoredLayer(editorState.selectedColor.toArgb()) },
+                                                      colors = ButtonDefaults.buttonColors(containerColor = RosaForte), shape = RoundedCornerShape(12.dp),
+                                                      contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.fillMaxWidth()) {
+                                                      Text("+ Camada colorida", fontSize = 11.sp)
+                                                  }
+                                              }
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          '''
+          (root/'app/src/main/java/com/example/ui/SidePanels.kt').write_text(side)
+          # \u00CDcone fofo de pintura (paleta + pincel, rosa/roxo)
+          fg = root/'app/src/main/res/drawable/ic_launcher_foreground.xml'
+          fg.parent.mkdir(parents=True, exist_ok=True)
+          fg.write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#FFFFFF" android:pathData="M54,24a30,30 0 1,0 0.1,0M54,30a24,24 0 1,1 -0.1,0"/>
+              <path android:fillColor="#FBCFE8" android:pathData="M54,28a26,26 0 1,0 0.1,0M54,34a20,20 0 1,1 -0.1,0"/>
+              <path android:fillColor="#EC4899" android:pathData="M40,42a5,5 0 1,0 0.1,0"/>
+              <path android:fillColor="#8B5CF6" android:pathData="M56,38a5,5 0 1,0 0.1,0"/>
+              <path android:fillColor="#38BDF8" android:pathData="M68,50a5,5 0 1,0 0.1,0"/>
+              <path android:fillColor="#FBBF24" android:pathData="M42,60a5,5 0 1,0 0.1,0"/>
+              <path android:fillColor="#34D399" android:pathData="M58,66a5,5 0 1,0 0.1,0"/>
+              <path android:fillColor="#7C3AED" android:pathData="M78,20 L88,30 L62,62 L54,54 Z"/>
+              <path android:fillColor="#F472B6" android:pathData="M54,54 L62,62 L50,72 C46,64 48,58 54,54 Z"/>
+              <path android:fillColor="#EC4899" android:pathData="M50,72 C44,78 40,82 36,84 C38,76 42,70 46,66 Z"/>
+          </vector>
+          ''')
+          bgd = root/'app/src/main/res/drawable/ic_launcher_background.xml'
+          bgd.write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#FFD6EC" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#F9A8D4" android:pathData="M14,18a4,4 0 1,0 0.1,0M94,88a5,5 0 1,0 0.1,0M90,14a3,3 0 1,0 0.1,0M16,92a3,3 0 1,0 0.1,0"/>
+          </vector>
+          ''')
+          # README honesto
+          rm = root/'README.md'
+          nota = '''# Nyart v2.2.0 \uD83D\uDC97\n\nDesign anterior bonitinho rosa/roxo de volta (painel como estava), com laterais recolh\u00EDveis de ferramentas e de camadas em miniatura, cor de fundo da camada, + camada, cadeado, opacidade, excluir, adicionar foto com extrair linhas (pintar na camada de baixo), olhinho, pincel/l\u00E1pis/tinteiro/borracha e v\u00E1rios tipos de caneta, espessura/opacidade/cor e bot\u00E3o Atualizar app dentro do app.\n\nNuvem honesta: sem conta/servidor pr\u00F3prio; desenhos ficam no aparelho e o backup/compartilhar usa os arquivos e apps que voc\u00EA escolher. Atualizar abre a p\u00E1gina da vers\u00E3o mais nova e o Android confirma a instala\u00E7\u00E3o.\n\n---\n\n'''
+          old = rm.read_text() if rm.exists() else ''
+          if 'Nyart v2.2.0' not in old:
+              rm.write_text(nota + old)
+          print('ok')
+          PY
+      - name: Commitar por cima
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Nyart v2.2.0: design anterior rosa/roxo + laterais recolhíveis de ferramentas e camadas"
+          git push
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compilar APK
+        shell: bash
+        run: |
+          mkdir -p app/src/main/assets
+          cp web/index.html app/src/main/assets/index.html || true
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+          APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
+          cp "$APK" Nyart-v2.2.0.apk
+          ls -lh Nyart-v2.2.0.apk
+      - name: Publicar release v2.2.0 por cima
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MB=$(python3 -c "import os; print(f'{os.path.getsize(\"Nyart-v2.2.0.apk\")/1048576:.1f}')")
+          gh release delete v2.2.0 --yes --cleanup-tag || true
+          gh release create v2.2.0 Nyart-v2.2.0.apk --target "$(git rev-parse HEAD)" --title "Nyart v2.2.0 💗 design anterior + laterais fofas" --notes "Nyart v2.2.0 (${MB} MB) — design anterior bonitinho rosa/roxo de volta, painel como estava, NÃO interface simplificada.
+
+          Acrescentado: ferramentas na lateral que encolhe/recolhe; camadas em miniatura que também encolhe; cor de fundo da camada; botão + adicionar outra camada (e camada colorida); lock; opacidade da camada; excluir camada; adicionar foto; olhinho. Mantidos borracha, tinteiro, desfoque e aprender a desenhar. Pincel, lápis, vários tipos de caneta, espessura do traço, opacidade da caneta e cor. Extrair linhas ao adicionar desenho/foto para pintar na segunda camada, abaixo da linha. Botão Atualizar app dentro do app (abre esta página; o Android confirma a instalação). Ícone fofo de pintura.
+
+          Nuvem honesta: sem conta/servidor próprio; desenhos ficam no aparelho e backup/compartilhar usa arquivos/apps que você escolher.
+
+          Baixar o APK: https://github.com/blogeaimenina/nyart/releases/download/v2.2.0/Nyart-v2.2.0.apk"

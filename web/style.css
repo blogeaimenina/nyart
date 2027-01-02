@@ -751,3 +751,16 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .fly-extra{margin-top:10px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .fly-extra .fly-btn{min-height:44px}
 @media (max-width:640px){#toolFlyout{width:min(272px,calc(100vw - 100px))}}
+
+/* NYART231 painel direito escondido; tipos colados na esquerda; tela toda */
+html,body{height:100dvh}
+.stage,#stage{flex:1 1 auto;min-height:0;width:100%}
+#canvasStage{flex:1 1 auto;min-width:0;min-height:0}
+#rightDock{display:none!important;transform:translateX(105%)!important}
+#rightDock.ny-open{display:flex!important;transform:none!important;position:fixed;right:0;top:52px;bottom:0;z-index:85;width:min(320px,88vw)}
+#toolFlyout{display:none!important}
+#nyBrushFlyout{position:fixed;z-index:95;background:#fff;border:2px solid #f3c6dd;border-radius:18px;box-shadow:0 16px 44px rgba(90,40,80,.28);padding:10px;overflow:auto}
+#nyBrushFlyout[hidden]{display:none!important}
+.ny-fly-head{display:flex;justify-content:space-between;align-items:center;padding:2px 2px 8px;color:#7a3b63;font-size:15px}
+.ny-fly-x{border:0;background:#ffe7f2;border-radius:999px;width:34px;height:34px;font-size:15px}
+#nyBrushFlyout .brush-grid{display:grid!important;visibility:visible!important;opacity:1!important} #nyBrushFlyout .dock-section,#nyBrushFlyout .brush-card{display:block!important;visibility:visible!important;opacity:1!important;height:auto!important;min-height:44px} #nyBrushFlyout div{display:block!important;visibility:visible!important;opacity:1!important} @media(max-width:900px){#toolRail{width:58px;flex:0 0 58px}#nyBrushFlyout{left:64px}}

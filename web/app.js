@@ -2986,7 +2986,7 @@ function addTrash(){document.querySelectorAll('.layer-card').forEach(function(ca
 let applying=false;
 function addPresets(){if(applying)return;const item=document.querySelector('.brush-card');if(!item)return;const list=item.parentElement;if(!list||list.querySelector('.nyart-cat'))return;applying=true;const previews={};window.__nyartBrushCards={};const origCards=[...list.querySelectorAll('.brush-card')];origCards.forEach(function(el){const nm=el.querySelector('.brush-card-head span');if(nm)window.__nyartBrushCards[nm.textContent]=el;const img=el.querySelector('img,canvas');const id=el.dataset.id||el.dataset.brush||el.dataset.brushId;if(img&&id)previews[id]=img.src||img.toDataURL();});let html='';let cat='';PRESETS.forEach(function(p,i){if(p.cat!==cat){cat=p.cat;html+='<div class="nyart-cat">'+cat+'</div>';}html+='<button class="nyart-preset" data-i="'+i+'"><b>'+p.name+'</b><small>'+p.size+'px • '+p.opacity+'%</small>'+(previews[p.base]?'<img src="'+previews[p.base]+'" alt="">':'')+'</button>';});list.innerHTML=html;const stash=document.createElement('div');stash.style.display='none';origCards.forEach(c=>stash.appendChild(c));list.appendChild(stash);list.querySelectorAll('.nyart-preset').forEach(function(btn){const p=PRESETS[+btn.dataset.i];const cv=document.createElement('canvas');cv.width=260;cv.height=34;cv.style.width='100%';cv.style.height='34px';btn.appendChild(cv);const c=cv.getContext('2d');c.strokeStyle='#e04c8a';c.globalAlpha=p.opacity/100;c.lineWidth=Math.max(1,Math.min(18,p.size/3));c.lineCap='round';c.beginPath();for(let x=8;x<=252;x+=4){const y=17+Math.sin(x/38)*8;if(x===8)c.moveTo(x,y);else c.lineTo(x,y);}c.stroke();});list.querySelectorAll('.nyart-preset').forEach(function(btn){btn.onclick=function(){const p=PRESETS[+btn.dataset.i];list.querySelectorAll('.nyart-preset').forEach(x=>x.classList.remove('active'));btn.classList.add('active');const LABELS={dip:'Caneta de pena',digital:'Caneta digital',pencil:'Lápis',soft:'Pincel macio',oil:'Pincel de óleo',charcoal:'Carvão',chalk:'Giz',marker:'Marcador',airbrush:'Aerógrafo',heart:'Carimbo Coração',star:'Carimbo Estrela',flower:'Carimbo Flor'};const orig=(window.__nyartBrushCards||{})[LABELS[p.base]];if(orig)orig.click();const ranges=document.querySelectorAll('#dockBrushes input[type=range]');if(ranges[0]){ranges[0].value=p.size;ranges[0].dispatchEvent(new Event('input',{bubbles:true}));}if(ranges[1]){ranges[1].value=p.opacity;ranges[1].dispatchEvent(new Event('input',{bubbles:true}));}};});applying=false;}
 function fix(){addUpdate();addTrash();addPresets();}
-fix();new MutationObserver(function(){fix();}).observe(document.body,{childList:true,subtree:true});
+fix();
 })();
 
 /* nyartToolFlyout v2.3.0: clicar Pincel/lapis/borracha etc na lateral abre os tipos AO LADO da ferramenta, nao so embaixo. Rosinha; camadas escondidas; menu atualizado. */
@@ -3031,7 +3031,7 @@ var item=document.createElement('button');item.type='button';item.dataset.menu='
 item.addEventListener('click',function(e){e.stopPropagation();dd.classList.add('hidden');var btn=document.querySelector('#toolRail .tool-btn.active')||document.querySelector('#toolRail .tool-btn');if(btn)abrir(btn.dataset.tool,btn);});
 var help=dd.querySelector('[data-menu="help"]');if(help)dd.insertBefore(item,help);else dd.appendChild(item);
 }
-addMenu();new MutationObserver(addMenu).observe(document.body,{childList:true,subtree:true});
+addMenu();
 var bt=document.getElementById('bottomToolBtn');if(bt)bt.title='Tipos da ferramenta (também abre ao lado da ferramenta na lateral)';
 dockEscondido();
 })();
@@ -3084,7 +3084,55 @@ item.addEventListener('click',function(e){e.stopPropagation();dd.classList.add('
 var help=dd.querySelector('[data-menu="help"]');if(help)dd.insertBefore(item,help);else dd.appendChild(item);
 }
 addMenu();
-var railEl=document.getElementById('toolRail');if(railEl)new MutationObserver(function(){marcar();posicionar();}).observe(railEl,{childList:true});
-var ddEl=document.getElementById('mainMenuDropdown');if(ddEl)new MutationObserver(addMenu).observe(ddEl,{childList:true});
+var railEl=document.getElementById('toolRail');if(railEl)
+var ddEl=document.getElementById('mainMenuDropdown');if(ddEl)
 dockEscondido();
+})();
+
+;/* NYART231 clicar Pincel na esquerda abre tipos colados nela; direito so Cores/Camadas */
+(function(){
+ if(window.__ny231) return; window.__ny231=1;
+ var dock=null, fly=null, aberto=null;
+ var MAP=[['Pincel','brushes','Tipos de pincel'],['Borracha','brushes','Borracha'],['Esfumar','brushes','Esfumar'],['Desfoque','brushes','Desfoque'],['Linha','options','Linha'],['Forma','options','Forma'],['Preencher','options','Preencher'],['Texto','options','Texto'],['Mover','options','Mover'],['Conta-gotas','options','Conta-gotas']];
+ function $(i){return document.getElementById(i);}
+ function esconderDock(){if(dock){dock.classList.remove('open','mobile-open','ny-open');dock.setAttribute('aria-hidden','true');}}
+ function mostrarDock(){if(dock){dock.classList.remove('open','mobile-open');dock.classList.add('ny-open');dock.removeAttribute('aria-hidden');}}
+ function fecharFly(){if(fly)fly.hidden=true;aberto=null;}
+ function infoDe(btn){var t=(btn&&btn.textContent)||'';for(var i=0;i<MAP.length;i++)if(t.indexOf(MAP[i][0])>-1)return MAP[i];return null;}
+ function abrir(info,btn){
+   if(!fly||!info)return;
+   if(aberto===info[0]&&!fly.hidden){fecharFly();esconderDock();return;}
+   aberto=info[0];
+   var src=$(info[1]==='brushes'?'dockBrushes':'dockOptions');
+   fly.innerHTML='<div class="ny-fly-head"><strong>'+info[2]+'</strong><button type="button" class="ny-fly-x" aria-label="Fechar">X</button></div><div class="ny-fly-body"></div>';
+   var body=fly.querySelector('.ny-fly-body'); if(src)body.innerHTML=src.innerHTML;
+   var SEL='button,.brush-card,input,select'; var orig=src?src.querySelectorAll(SEL):[];
+   fly.querySelectorAll(SEL).forEach(function(el,idx){var o=orig[idx];if(!o)return;
+     if(el.tagName==='INPUT'||el.tagName==='SELECT'){el.value=o.value;el.addEventListener('input',function(){o.value=el.value;o.dispatchEvent(new Event('input',{bubbles:true}));o.dispatchEvent(new Event('change',{bubbles:true}));});}
+     else el.addEventListener('click',function(ev){ev.stopPropagation();o.click();if(el.classList.contains('brush-card')||(el.closest&&el.closest('.brush-card'))){setTimeout(function(){fecharFly();esconderDock();},60);}else{setTimeout(function(){if(aberto){aberto=null;abrir(info,btn);}},80);}});});
+   fly.querySelector('.ny-fly-x').addEventListener('click',function(ev){ev.stopPropagation();fecharFly();});
+   fly.hidden=false;
+   var rail=$('toolRail'),rr=rail?rail.getBoundingClientRect():{right:58,top:52};
+   var br=btn?btn.getBoundingClientRect():{top:rr.top+8};
+   var left=Math.round(rr.right+6); fly.style.left=left+'px';
+   fly.style.width=Math.min(304,Math.max(210,window.innerWidth-left-8))+'px';
+   var top=Math.max(56,Math.min(br.top,window.innerHeight-200)); fly.style.top=top+'px';
+   fly.style.maxHeight=Math.max(220,window.innerHeight-top-76)+'px'; esconderDock();
+ }
+ function init(){
+   dock=$('rightDock');if(!dock)return;
+   var old=$('toolFlyout');if(old)old.remove();
+   fly=document.createElement('section');fly.id='nyBrushFlyout';fly.hidden=true;document.body.appendChild(fly);
+   esconderDock();setTimeout(esconderDock,300);setTimeout(esconderDock,1200);
+   new MutationObserver(function(){if(dock.classList.contains('open')||dock.classList.contains('mobile-open')){dock.classList.remove('open','mobile-open');if(!dock.classList.contains('ny-open'))dock.setAttribute('aria-hidden','true');}}).observe(dock,{attributes:true,attributeFilter:['class']});
+   document.addEventListener('click',function(ev){var t=ev.target;
+     var railBtn=t.closest?t.closest('#toolRail .tool-btn, #toolRail button'):null;
+     if(railBtn){var info=infoDe(railBtn);if(info)setTimeout(function(){abrir(info,railBtn);},0);else{fecharFly();esconderDock();}return;}
+     if(t.closest&&t.closest('#bottomToolBtn')){ev.preventDefault();ev.stopPropagation();var active=document.querySelector('#toolRail .tool-btn.active');var info2=(active&&infoDe(active))||MAP[0];var anchor=active||document.querySelector('#toolRail .tool-btn');setTimeout(function(){abrir(info2,anchor);},0);return;}
+     if(t.closest&&t.closest('#bottomColorBtn,#bottomLayerBtn,#btnToggleLayersMobile')){fecharFly();setTimeout(mostrarDock,0);return;}
+     if(t.closest&&t.closest('.nyart-close-dock')){setTimeout(esconderDock,0);return;}
+     if(fly&&!fly.hidden&&!(t.closest&&t.closest('#nyBrushFlyout')))fecharFly();
+   },true);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

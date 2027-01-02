@@ -134,7 +134,7 @@ jobs:
               antes=stage()['width']
               pg.locator('.tool-rail button',has_text='Pincel').first.click()
               pg.wait_for_timeout(700)
-              fly=pg.locator('#nyBrushFlyout')               if not fly.is_visible(): pg.locator('.tool-rail button',has_text='Pincel').first.click(); pg.wait_for_timeout(700)
+              fly=pg.locator('#nyBrushFlyout'); (pg.locator('.tool-rail button',has_text='Pincel').first.click(),pg.wait_for_timeout(700)) if not fly.is_visible() else None
               print('diag',pg.evaluate("()=>{const f=document.getElementById('nyBrushFlyout');const p=document.getElementById('nySidePanel');return {fly:!!f,hidden:f&&f.hidden,cls:f&&f.className,parent:f&&f.parentElement&&(f.parentElement.id||f.parentElement.className),panel:!!p,panelHidden:p&&p.hidden,txt:f&&f.innerText.slice(0,120)}}")); pg.screenshot(path='painel-aberto.png'); assert fly.is_visible(), 'painel do pincel nao abriu'
               fb=fly.bounding_box(); rb=pg.locator('.tool-rail').bounding_box(); sb=stage()
               print('rail',rb,'painel',fb,'desenho',sb,'antes',antes)

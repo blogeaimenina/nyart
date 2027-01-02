@@ -1,11 +1,8 @@
 name: Publicar Nyart v2.3.1
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   publicar:
     runs-on: ubuntu-latest
@@ -14,13 +11,12 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-
       - name: Corrigir versao e link de download no app
         run: |
           python3 - <<'PY'
           import os, re, sys
           NEW_URL = "https://github.com/blogeaimenina/nyart/releases/download/v2.3.1/Nyart-v2.3.1.apk"
-          SKIP = {".github/workflows/publicar-v231.yml", ".github/workflows/corrigir-v231.yml"}
+          SKIP = {".github/workflows/publicar-v231.yml", ".github/workflows/corrigir-v231.yml", ".github/workflows/build.yml"}
           EXT = (".kt", ".md", ".yml", ".html", ".js", ".kts")
           changed = []
           for root, dirs, files in os.walk("."):
@@ -36,10 +32,8 @@ jobs:
                   if path == "app/build.gradle.kts":
                       new = new.replace('versionName = "2.3.0"', 'versionName = "2.3.1"')
                       new = re.sub(r"versionCode = 23\b", "versionCode = 24", new)
-                  if path == ".github/workflows/build.yml":
-                      new = new.replace("v2.3.0", "v2.3.1")
                   if path == "README.md" and not new.startswith("# Nyart v2.3.1"):
-                      new = "# Nyart v2.3.1 \U0001f497\n\nBaixar o APK (link direto):\n" + NEW_URL + "\n\n---\n\n" + new
+                      new = "# Nyart v2.3.1\n\nBaixar o APK (link direto):\n" + NEW_URL + "\n\n---\n\n" + new
                   if new != old:
                       with open(path, "w", encoding="utf-8") as f:
                           f.write(new)
@@ -56,13 +50,10 @@ jobs:
                       found.append(p)
           print("Link novo dentro do app em:", found)
           assert found, "link v2.3.1 nao encontrado dentro do app"
-          build = open(".github/workflows/build.yml", encoding="utf-8").read()
-          assert "v2.3.0" not in build, "build.yml ainda tem v2.3.0"
           assert NEW_URL in open("README.md", encoding="utf-8").read()
           print("OK: versao 2.3.1 e link direto conferidos")
           PY
           git diff --stat
-
       - name: Commitar a correcao
         run: |
           git config user.name "github-actions[bot]"
@@ -74,14 +65,12 @@ jobs:
             git commit -m "Nyart v2.3.1: versao certa, APK Nyart-v2.3.1.apk e link direto no app"
             git push origin main
           fi
-
       - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
           cache: gradle
-
       - name: Compilar o APK
         env:
           KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH }}
@@ -99,18 +88,14 @@ jobs:
           "$AAPT" dump badging Nyart-v2.3.1.apk | head -n 3 | tee /tmp/badging.txt
           grep -q "versionName='2.3.1'" /tmp/badging.txt
           echo "APK confirmado como versao 2.3.1"
-
       - name: Publicar a release v2.3.1
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v2.3.1
           name: Nyart v2.3.1
           body: |
-            Nyart v2.3.1
-
             Baixar o APK (link direto):
             https://github.com/blogeaimenina/nyart/releases/download/v2.3.1/Nyart-v2.3.1.apk
-
             Arquivo: Nyart-v2.3.1.apk
             Esta e a versao 2.3.1, com o nome do arquivo certinho. O botao Atualizar app dentro do Nyart agora aponta para este link direto.
           files: Nyart-v2.3.1.apk

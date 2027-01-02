@@ -79,7 +79,7 @@ jobs:
                 flyouts.forEach(f=>{ const b=f.querySelector('[data-close]'); if(b) b.click(); f.hidden=true; });
                 sync();
               }
-              x.addEventListener('click',e=>{e.stopPropagation();fechar();});
+              x.addEventListener('click',e=>{e.stopPropagation();fechar();}); panel.addEventListener('click',e=>{if(!flyouts.some(f=>f.contains(e.target)))e.stopPropagation();});
               drag.addEventListener('pointerdown',e=>{
                 e.preventDefault(); e.stopPropagation();
                 const startX=e.clientX, startW=w; let raf=0;

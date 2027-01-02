@@ -18,10 +18,10 @@ jobs:
               s=read(p)
               assert '2.3.1' in s or p=='web/app.js', p
               write(p, s.replace('2.3.1','2.4.0'))
-          g=read('app/build.gradle')
-          g=g.replace('versionCode 24','versionCode 25').replace('versionName "2.3.1"','versionName "2.4.0"')
-          assert 'versionCode 25' in g and '2.4.0' in g
-          write('app/build.gradle',g)
+          g=read('app/build.gradle.kts')
+          g=g.replace('versionCode = 24','versionCode = 25').replace('2.3.1','2.4.0')
+          assert 'versionCode = 25' in g and '2.4.0' in g
+          write('app/build.gradle.kts',g)
           css = r'''
           /* v2.4.0: opcoes da ferramenta em painel lateral encaixado (nao flutua sobre o desenho) */
           #nySidePanel{position:relative;flex:0 0 var(--ny-panel-w,252px);width:var(--ny-panel-w,252px);max-width:68vw;align-self:stretch;overflow:hidden;background:#fff7fb;border-right:2px solid #f3c6dd;z-index:5}
@@ -177,6 +177,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/index.html web/app.js web/style.css README.md app/build.gradle .github/workflows/build.yml
+          git add web/index.html web/app.js web/style.css README.md app/build.gradle.kts .github/workflows/build.yml
           git commit -m "v2.4.0: opcoes da ferramenta em painel lateral encaixado, X fecha e arrastar encolhe"
           git push

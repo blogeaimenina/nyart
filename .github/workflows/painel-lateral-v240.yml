@@ -82,16 +82,16 @@ jobs:
               x.addEventListener('click',e=>{e.stopPropagation();fechar();}); panel.addEventListener('click',e=>{if(!flyouts.some(f=>f.contains(e.target)))e.stopPropagation();});
               drag.addEventListener('pointerdown',e=>{
                 e.preventDefault(); e.stopPropagation();
-                const startX=e.clientX, startW=w; let raf=0;
+                const startX=e.clientX, startW=w; let raf=0, fechou=false;
                 try{drag.setPointerCapture(e.pointerId);}catch(err){}
                 function move(ev){
                   const raw=startW+(ev.clientX-startX);
-                  if(raw<112){ fechar(); cleanup(); return; }
+                  if(raw<112){ fechou=true; fechar(); cleanup(); return; }
                   setW(raw,false);
                   if(!raf) raf=requestAnimationFrame(()=>{raf=0;void 0;});
                 }
                 function cleanup(){ removeEventListener('pointermove',move); removeEventListener('pointerup',up); removeEventListener('pointercancel',up); }
-                function up(){ cleanup(); setW(w,true); void 0; }
+                function up(){ cleanup(); setW(w,true); if(!fechou)setTimeout(()=>{flyouts.forEach(f=>{f.hidden=false;});sync();},80); }
                 addEventListener('pointermove',move); addEventListener('mousemove',move);
                 addEventListener('pointerup',up);
                 addEventListener('pointercancel',up);

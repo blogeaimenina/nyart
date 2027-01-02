@@ -1,0 +1,182 @@
+name: Painel lateral v2.4.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  painel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar painel lateral encaixado e subir versao
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          def read(p): return pathlib.Path(p).read_text(encoding='utf-8')
+          def write(p,s): pathlib.Path(p).write_text(s,encoding='utf-8')
+          for p in ['web/index.html','web/app.js','README.md','.github/workflows/build.yml']:
+              s=read(p)
+              assert '2.3.1' in s, p
+              write(p, s.replace('2.3.1','2.4.0'))
+          g=read('app/build.gradle')
+          g=g.replace('versionCode 24','versionCode 25').replace('versionName "2.3.1"','versionName "2.4.0"')
+          assert 'versionCode 25' in g and '2.4.0' in g
+          write('app/build.gradle',g)
+          css = r'''
+          /* v2.4.0: opcoes da ferramenta em painel lateral encaixado (nao flutua sobre o desenho) */
+          #nySidePanel{position:relative;flex:0 0 var(--ny-panel-w,252px);width:var(--ny-panel-w,252px);max-width:68vw;align-self:stretch;overflow:hidden;background:#fff7fb;border-right:2px solid #f3c6dd;z-index:5}
+          #nySidePanel[hidden]{display:none!important}
+          #nySidePanel>.ny-docked-flyout{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding-right:26px!important;box-sizing:border-box}
+          #nySidePanel.ny-narrow .ny-docked-flyout div{grid-template-columns:1fr!important}
+          .ny-panel-x{position:absolute;top:6px;right:24px;z-index:8;width:34px;height:34px;border:0;border-radius:50%;background:#ff5fa2;color:#fff;font-size:17px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+          .ny-panel-drag{position:absolute;top:0;right:0;z-index:8;width:20px;height:100%;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent,rgba(255,95,162,.16));display:flex;align-items:center;justify-content:center;color:#d63384;font-size:20px;user-select:none;-webkit-user-select:none}
+          .ny-panel-drag::after{content:'\22EE';pointer-events:none}
+          '''
+          s=read('web/style.css')
+          assert 'nySidePanel' not in s
+          write('web/style.css', s.rstrip()+"\n"+css)
+          js = r'''
+          /* v2.4.0: painel lateral encaixado (X fecha, arrastar encolhe) */
+          (()=>{
+            function init(){
+              if(document.getElementById('nySidePanel')) return true;
+              const workspace=document.querySelector('.workspace');
+              const rail=document.querySelector('.tool-rail');
+              const stage=document.querySelector('.canvas-stage');
+              const flyouts=['toolFlyout','nyBrushFlyout'].map(id=>document.getElementById(id)).filter(Boolean).filter((el,i,arr)=>!arr.some(o=>o!==el&&o.contains(el)));
+              if(!workspace||!flyouts.length) return false;
+              const panel=document.createElement('div');
+              panel.id='nySidePanel'; panel.hidden=true;
+              let w=252;
+              try{ w=parseInt(localStorage.getItem('nyPanelW')||'',10)||Math.min(252,Math.max(180,Math.round(innerWidth*0.48))); }catch(e){}
+              function setW(v,save){
+                const max=Math.max(170,Math.round(workspace.clientWidth*0.68));
+                w=Math.max(140,Math.min(max,Math.round(v)));
+                panel.style.setProperty('--ny-panel-w',w+'px');
+                panel.classList.toggle('ny-narrow',w<205);
+                if(save){ try{localStorage.setItem('nyPanelW',String(w));}catch(e){} }
+              }
+              setW(w,false);
+              if(rail&&rail.parentElement===workspace) rail.after(panel);
+              else if(stage&&stage.parentElement===workspace) stage.before(panel);
+              else workspace.prepend(panel);
+              flyouts.forEach(f=>{f.classList.add('ny-docked-flyout');panel.appendChild(f);});
+              const x=document.createElement('button');
+              x.type='button'; x.className='ny-panel-x'; x.textContent='\u2715';
+              x.title='Fechar'; x.setAttribute('aria-label','Fechar opcoes da ferramenta');
+              const drag=document.createElement('div');
+              drag.className='ny-panel-drag'; drag.title='Arraste para encolher ou aumentar';
+              drag.setAttribute('aria-label','Arraste para encolher o painel');
+              panel.append(x,drag);
+              function visible(f){ return !f.hidden && getComputedStyle(f).display!=='none'; }
+              let wasOpen=false;
+              function sync(){
+                const open=flyouts.some(visible);
+                panel.hidden=!open;
+                if(open!==wasOpen){ wasOpen=open; setTimeout(()=>dispatchEvent(new Event('resize')),60); }
+              }
+              function fechar(){
+                flyouts.forEach(f=>{ const b=f.querySelector('[data-close]'); if(b) b.click(); f.hidden=true; });
+                sync();
+              }
+              x.addEventListener('click',e=>{e.stopPropagation();fechar();});
+              drag.addEventListener('pointerdown',e=>{
+                e.preventDefault(); e.stopPropagation();
+                const startX=e.clientX, startW=w; let raf=0;
+                drag.setPointerCapture(e.pointerId);
+                function move(ev){
+                  const raw=startW+(ev.clientX-startX);
+                  if(raw<112){ fechar(); cleanup(); return; }
+                  setW(raw,false);
+                  if(!raf) raf=requestAnimationFrame(()=>{raf=0;dispatchEvent(new Event('resize'));});
+                }
+                function cleanup(){ drag.removeEventListener('pointermove',move); drag.removeEventListener('pointerup',up); drag.removeEventListener('pointercancel',up); }
+                function up(){ cleanup(); setW(w,true); dispatchEvent(new Event('resize')); }
+                drag.addEventListener('pointermove',move);
+                drag.addEventListener('pointerup',up);
+                drag.addEventListener('pointercancel',up);
+              });
+              drag.addEventListener('dblclick',e=>{e.stopPropagation();setW(252,true);dispatchEvent(new Event('resize'));});
+              const obs=new MutationObserver(sync);
+              flyouts.forEach(f=>obs.observe(f,{attributes:true,attributeFilter:['hidden','class','style']}));
+              sync();
+              return true;
+            }
+            if(!init()){
+              let tries=0;
+              const t=setInterval(()=>{ if(init()||++tries>50) clearInterval(t); },100);
+              document.addEventListener('DOMContentLoaded',init);
+            }
+          })();
+          '''
+          s=read('web/app.js')
+          assert 'nySidePanel' not in s
+          write('web/app.js', s.rstrip()+"\n"+js)
+          print('painel lateral aplicado; versao 2.4.0')
+          PY
+      - name: Testar no navegador (encaixado, X fecha, arrastar encolhe)
+        run: |
+          pip install -q playwright
+          playwright install --with-deps chromium >/dev/null 2>&1 || playwright install chromium
+          (cd web && python3 -m http.server 8000 >/dev/null 2>&1 &)
+          sleep 2
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              pg=b.new_page(viewport={'width':430,'height':820})
+              erros=[]
+              pg.on('pageerror',lambda e:erros.append(str(e)))
+              pg.goto('http://localhost:8000/',wait_until='networkidle')
+              pg.wait_for_timeout(1200)
+              assert '2.4.0' in pg.title(), pg.title()
+              stage=lambda: pg.locator('.canvas-stage').bounding_box()
+              antes=stage()['width']
+              pg.click('button[data-tool="brush"]')
+              pg.wait_for_timeout(700)
+              fly=pg.locator('#toolFlyout')
+              assert fly.is_visible(), 'painel do pincel nao abriu'
+              fb=fly.bounding_box(); rb=pg.locator('.tool-rail').bounding_box(); sb=stage()
+              print('rail',rb,'painel',fb,'desenho',sb,'antes',antes)
+              assert abs(fb['x']-(rb['x']+rb['width']))<3, 'painel nao esta colado na barra lateral'
+              assert sb['x']>=fb['x']+fb['width']-2, 'painel esta sobre o desenho'
+              assert sb['width']<antes-80, 'desenho nao encolheu com o painel aberto'
+              pg.screenshot(path='painel-aberto.png')
+              hb=pg.locator('.ny-panel-drag').bounding_box()
+              pg.mouse.move(hb['x']+hb['width']/2,hb['y']+200)
+              pg.mouse.down(); pg.mouse.move(hb['x']-70,hb['y']+200,steps=12); pg.mouse.up()
+              pg.wait_for_timeout(500)
+              fb2=fly.bounding_box(); sb2=stage()
+              print('depois de arrastar painel',fb2,'desenho',sb2)
+              assert fb2['width']<fb['width']-40, 'arrastar nao encolheu o painel'
+              assert sb2['width']>sb['width']+40, 'desenho nao cresceu ao encolher o painel'
+              pg.screenshot(path='painel-encolhido.png')
+              pg.click('.ny-panel-x')
+              pg.wait_for_timeout(500)
+              assert not fly.is_visible(), 'X nao fechou o painel'
+              assert stage()['width']>sb2['width']+60, 'desenho nao voltou ao fechar'
+              pg.click('button[data-tool="fill"]')
+              pg.wait_for_timeout(700)
+              assert fly.is_visible(), 'painel do balde nao abriu'
+              fb3=fly.bounding_box(); sb3=stage()
+              print('balde painel',fb3,'desenho',sb3)
+              assert sb3['x']>=fb3['x']+fb3['width']-2, 'painel do balde sobre o desenho'
+              pg.click('.ny-panel-x'); pg.wait_for_timeout(400)
+              assert not fly.is_visible()
+              print('erros de pagina:',erros)
+              b.close()
+          print('OK painel lateral')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: painel-lateral
+          path: painel-*.png
+          if-no-files-found: ignore
+      - name: Publicar na main (dispara APK Nyart-v2.4.0.apk e site)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/index.html web/app.js web/style.css README.md app/build.gradle .github/workflows/build.yml
+          git commit -m "v2.4.0: opcoes da ferramenta em painel lateral encaixado, X fecha e arrastar encolhe"
+          git push

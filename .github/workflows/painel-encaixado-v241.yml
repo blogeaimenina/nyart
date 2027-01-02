@@ -1,0 +1,176 @@
+name: Painel encaixado v2.4.1
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  corrigir-e-publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar correcao do painel encaixado a esquerda
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          def read(p): return pathlib.Path(p).read_text(encoding='utf-8')
+          def write(p,s): pathlib.Path(p).write_text(s,encoding='utf-8')
+          idx=read('web/index.html')
+          assert '2.4.0' in idx, 'versao antiga nao encontrada no index'
+          idx=idx.replace('2.4.0','2.4.1').replace('?v=231','?v=241')
+          write('web/index.html',idx)
+          gradle=read('app/build.gradle')
+          gradle=re.sub(r'versionCode\s+25\b','versionCode 26',gradle)
+          gradle=gradle.replace('2.4.0','2.4.1')
+          assert 'versionCode 26' in gradle and '2.4.1' in gradle
+          write('app/build.gradle',gradle)
+          try:
+              readme=read('README.md').replace('2.4.0','2.4.1')
+              write('README.md',readme)
+          except FileNotFoundError:
+              pass
+          css=read('web/style.css')
+          if 'NY241-PAINEL-ENCAIXADO' not in css:
+              css += '''
+          /* NY241-PAINEL-ENCAIXADO: painel unico encaixado logo ao lado da barra esquerda.
+             Sem painel grande na direita, sem flutuar sobre o desenho. */
+          .workspace{display:flex!important;flex-direction:row!important;align-items:stretch!important}
+          #toolRail{flex:0 0 auto!important}
+          .stage-wrap{flex:1 1 0!important;min-width:0!important}
+          #toolFlyout,#nySidePanel{display:none!important}
+          #rightDock.ny-docked{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;flex:0 0 var(--ny-dock-w,252px)!important;width:var(--ny-dock-w,252px)!important;max-width:64vw!important;min-width:150px!important;height:auto!important;max-height:none!important;z-index:5!important;border-left:2px solid #f3c6da!important;border-right:2px solid #e7548f!important;box-shadow:none!important;overflow:hidden!important}
+          #rightDock.ny-docked:not(.ny-show){display:none!important}
+          #rightDock.ny-docked.ny-show{display:flex!important;flex-direction:column!important}
+          #rightDock.ny-docked .dock-body{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding-right:20px!important}
+          #rightDock.ny-docked .dock-tabs{flex-wrap:wrap!important}
+          .ny-dock-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 22px 8px 10px;background:#ffe3ef;border-bottom:1px solid #f3c6da;font-weight:800;color:#7a2447}
+          .ny-dock-close{flex:0 0 auto;width:38px;height:38px;border:0;border-radius:12px;background:#e7548f;color:#fff;font-size:20px;font-weight:900;line-height:1;cursor:pointer}
+          .ny-dock-resize{position:absolute;top:0;right:0;bottom:0;width:16px;cursor:ew-resize;touch-action:none;z-index:6;background:linear-gradient(90deg,transparent,#f7a8c4);display:flex;align-items:center;justify-content:center;color:#a12c5c;font-weight:900;user-select:none;-webkit-user-select:none}
+          '''
+              write('web/style.css',css)
+          js=read('web/app.js')
+          if 'NY241-PAINEL-ENCAIXADO' not in js:
+              js += '''
+          /* NY241-PAINEL-ENCAIXADO: move o antigo painel direito para dentro da area de
+             trabalho, logo apos a barra de ferramentas da esquerda. Ele passa a ocupar
+             espaco proprio (o desenho encolhe ao lado, nada fica por cima), abre ao
+             clicar numa ferramenta, fecha no X e encolhe arrastando a borda direita. */
+          (function(){
+            function init(){
+              var dock=document.getElementById('rightDock');
+              var rail=document.getElementById('toolRail');
+              var stage=document.querySelector('.stage-wrap');
+              if(!dock||!rail||!stage||dock.dataset.ny241)return;
+              dock.dataset.ny241='1';
+              dock.classList.remove('open','mobile-open','ny-open');
+              dock.classList.add('ny-docked');
+              stage.parentNode.insertBefore(dock,stage);
+              var head=document.createElement('div');
+              head.className='ny-dock-head';
+              var title=document.createElement('span');
+              title.id='nyDockTitle';title.textContent='Opções';
+              var close=document.createElement('button');
+              close.type='button';close.className='ny-dock-close';
+              close.textContent='✕';close.title='Fechar painel';
+              close.setAttribute('aria-label','Fechar painel');
+              head.appendChild(title);head.appendChild(close);
+              dock.insertBefore(head,dock.firstChild);
+              var grip=document.createElement('div');
+              grip.className='ny-dock-resize';grip.textContent='⋮';
+              grip.title='Arraste para encolher ou alargar o painel';
+              dock.appendChild(grip);
+              var fly=document.getElementById('toolFlyout');
+              if(fly)fly.style.display='none';
+              var labels={brush:'Pincel',eraser:'Borracha',smudge:'Borrar',blur:'Desfoque',bucket:'Balde',eyedropper:'Conta-gotas',wand:'Varinha',lasso:'Laço',transform:'Transformar',text:'Texto',shapes:'Formas',stickers:'Adesivos',frame:'Moldura'};
+              function refit(){try{if(typeof fitCanvas==='function')fitCanvas();}catch(e){} try{window.dispatchEvent(new Event('resize'));}catch(e){}}
+              function show(tab,label){
+                dock.classList.remove('open','mobile-open','ny-open');
+                dock.classList.add('ny-show');
+                if(label)title.textContent=label;
+                try{if(typeof switchDockTab==='function')switchDockTab(tab);}catch(e){}
+                try{if(tab==='options'&&typeof renderToolOptions==='function')renderToolOptions();}catch(e){}
+                try{if(tab==='brushes'&&typeof renderBrushDock==='function')renderBrushDock();}catch(e){}
+                try{if(tab==='layers'&&typeof renderLayers==='function')renderLayers();}catch(e){}
+                setTimeout(refit,30);
+              }
+              function hide(){dock.classList.remove('ny-show','open','mobile-open','ny-open');setTimeout(refit,30);}
+              close.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();hide();});
+              function openForTool(tool){
+                var tab=(tool==='brush'||tool==='eraser')?'brushes':'options';
+                show(tab,'Opções — '+(labels[tool]||tool));
+              }
+              rail.addEventListener('click',function(ev){
+                var btn=ev.target.closest?ev.target.closest('button[data-tool]'):null;
+                if(!btn)return;
+                var tool=btn.getAttribute('data-tool');
+                setTimeout(function(){openForTool(tool);},0);
+              });
+              var bt=document.getElementById('bottomToolBtn');
+              if(bt)bt.addEventListener('click',function(){setTimeout(function(){openForTool((typeof state!=='undefined'&&state.tool)||'brush');},0);});
+              var bc=document.getElementById('bottomColorBtn');
+              if(bc)bc.addEventListener('click',function(){setTimeout(function(){show('color','Cor');},0);});
+              var bl=document.getElementById('bottomLayersBtn');
+              if(bl)bl.addEventListener('click',function(){setTimeout(function(){show('layers','Camadas');},0);});
+              new MutationObserver(function(){
+                if(dock.classList.contains('open')||dock.classList.contains('mobile-open')||dock.classList.contains('ny-open')){
+                  dock.classList.remove('open','mobile-open','ny-open');
+                  if(!dock.classList.contains('ny-show')){dock.classList.add('ny-show');setTimeout(refit,30);}
+                }
+              }).observe(dock,{attributes:true,attributeFilter:['class']});
+              var dragging=false,startX=0,startW=252;
+              grip.addEventListener('pointerdown',function(ev){
+                dragging=true;startX=ev.clientX;startW=dock.getBoundingClientRect().width;
+                try{grip.setPointerCapture(ev.pointerId);}catch(e){}
+                ev.preventDefault();ev.stopPropagation();
+              });
+              grip.addEventListener('pointermove',function(ev){
+                if(!dragging)return;
+                var max=Math.min(440,Math.floor(window.innerWidth*0.64));
+                var w=Math.max(150,Math.min(max,startW+(ev.clientX-startX)));
+                dock.style.setProperty('--ny-dock-w',w+'px');
+              });
+              function endDrag(){if(dragging){dragging=false;refit();}}
+              grip.addEventListener('pointerup',endDrag);
+              grip.addEventListener('pointercancel',endDrag);
+              hide();
+            }
+            if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+            else init();
+          })();
+          '''
+              write('web/app.js',js)
+          assert 'NY241-PAINEL-ENCAIXADO' in read('web/app.js')
+          assert 'NY241-PAINEL-ENCAIXADO' in read('web/style.css')
+          assert '2.4.1' in read('web/index.html')
+          print('patch v2.4.1 aplicado')
+          PY
+          node --check web/app.js
+          grep -n "NY241-PAINEL-ENCAIXADO" web/app.js web/style.css
+          grep -n "2.4.1" web/index.html app/build.gradle
+      - name: Commitar a correcao
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/index.html web/app.js web/style.css app/build.gradle README.md
+          git commit -m "v2.4.1: painel de opcoes encaixado ao lado da barra esquerda, com X e borda arrastavel"
+          git push
+          echo "HEAD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Compilar APK
+        run: |
+          mkdir -p app/src/main/assets
+          cp -r web/* app/src/main/assets/
+          grep -q "NY241-PAINEL-ENCAIXADO" app/src/main/assets/app.js
+          grep -q "NY241-PAINEL-ENCAIXADO" app/src/main/assets/style.css
+          grep -q "2.4.1" app/src/main/assets/index.html
+          gradle assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk Nyart-v2.4.1.apk
+          ls -lh Nyart-v2.4.1.apk
+      - name: Publicar release v2.4.1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v2.4.1 Nyart-v2.4.1.apk --target "$HEAD_SHA" --title "Nyart v2.4.1" --notes "Correcao do painel: clicar numa ferramenta da barra esquerda abre as opcoes dela num painel encaixado logo ao lado da barra esquerda, ocupando espaco proprio sem ficar sobre o desenho. O X fecha o painel e arrastar a borda direita encolhe ou alarga. Nao abre mais o painel grande na direita. Baixe o Nyart-v2.4.1.apk abaixo e instale por cima da versao anterior."

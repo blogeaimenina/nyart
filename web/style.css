@@ -773,3 +773,18 @@ html,body{height:100dvh}
 .ny-panel-x{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:absolute;top:6px;left:6px;z-index:50;width:34px;height:34px;border:0;border-radius:50%;background:#ff5fa2;color:#fff;font-size:17px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .ny-panel-drag{position:absolute;top:0;right:0;z-index:50;width:20px;height:100%;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent,rgba(255,95,162,.16));display:flex;align-items:center;justify-content:center;color:#d63384;font-size:20px;user-select:none;-webkit-user-select:none}
 .ny-panel-drag::after{content:'\22EE';pointer-events:none}
+
+/* NY241-PAINEL-ENCAIXADO: painel unico encaixado logo ao lado da barra esquerda.
+   Sem painel grande na direita, sem flutuar sobre o desenho. */
+.workspace{display:flex!important;flex-direction:row!important;align-items:stretch!important}
+#toolRail{flex:0 0 auto!important}
+.stage-wrap{flex:1 1 0!important;min-width:0!important}
+#toolFlyout,#nySidePanel{display:none!important}
+#rightDock.ny-docked{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;flex:0 0 var(--ny-dock-w,252px)!important;width:var(--ny-dock-w,252px)!important;max-width:64vw!important;min-width:150px!important;height:auto!important;max-height:none!important;z-index:5!important;border-left:2px solid #f3c6da!important;border-right:2px solid #e7548f!important;box-shadow:none!important;overflow:hidden!important}
+#rightDock.ny-docked:not(.ny-show){display:none!important}
+#rightDock.ny-docked.ny-show{display:flex!important;flex-direction:column!important}
+#rightDock.ny-docked .dock-body{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding-right:20px!important}
+#rightDock.ny-docked .dock-tabs{flex-wrap:wrap!important}
+.ny-dock-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 22px 8px 10px;background:#ffe3ef;border-bottom:1px solid #f3c6da;font-weight:800;color:#7a2447}
+.ny-dock-close{flex:0 0 auto;width:38px;height:38px;border:0;border-radius:12px;background:#e7548f;color:#fff;font-size:20px;font-weight:900;line-height:1;cursor:pointer}
+.ny-dock-resize{position:absolute;top:0;right:0;bottom:0;width:16px;cursor:ew-resize;touch-action:none;z-index:6;background:linear-gradient(90deg,transparent,#f7a8c4);display:flex;align-items:center;justify-content:center;color:#a12c5c;font-weight:900;user-select:none;-webkit-user-select:none}

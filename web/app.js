@@ -3209,3 +3209,90 @@ dockEscondido();
     document.addEventListener('DOMContentLoaded',init);
   }
 })();
+
+/* NY241-PAINEL-ENCAIXADO: move o antigo painel direito para dentro da area de
+   trabalho, logo apos a barra de ferramentas da esquerda. Ele passa a ocupar
+   espaco proprio (o desenho encolhe ao lado, nada fica por cima), abre ao
+   clicar numa ferramenta, fecha no X e encolhe arrastando a borda direita. */
+(function(){
+  function init(){
+    var dock=document.getElementById('rightDock');
+    var rail=document.getElementById('toolRail');
+    var stage=document.querySelector('.stage-wrap');
+    if(!dock||!rail||!stage||dock.dataset.ny241)return;
+    dock.dataset.ny241='1';
+    dock.classList.remove('open','mobile-open','ny-open');
+    dock.classList.add('ny-docked');
+    stage.parentNode.insertBefore(dock,stage);
+    var head=document.createElement('div');
+    head.className='ny-dock-head';
+    var title=document.createElement('span');
+    title.id='nyDockTitle';title.textContent='Opções';
+    var close=document.createElement('button');
+    close.type='button';close.className='ny-dock-close';
+    close.textContent='✕';close.title='Fechar painel';
+    close.setAttribute('aria-label','Fechar painel');
+    head.appendChild(title);head.appendChild(close);
+    dock.insertBefore(head,dock.firstChild);
+    var grip=document.createElement('div');
+    grip.className='ny-dock-resize';grip.textContent='⋮';
+    grip.title='Arraste para encolher ou alargar o painel';
+    dock.appendChild(grip);
+    var fly=document.getElementById('toolFlyout');
+    if(fly)fly.style.display='none';
+    var labels={brush:'Pincel',eraser:'Borracha',smudge:'Borrar',blur:'Desfoque',bucket:'Balde',eyedropper:'Conta-gotas',wand:'Varinha',lasso:'Laço',transform:'Transformar',text:'Texto',shapes:'Formas',stickers:'Adesivos',frame:'Moldura'};
+    function refit(){try{if(typeof fitCanvas==='function')fitCanvas();}catch(e){} try{window.dispatchEvent(new Event('resize'));}catch(e){}}
+    function show(tab,label){
+      dock.classList.remove('open','mobile-open','ny-open');
+      dock.classList.add('ny-show');
+      if(label)title.textContent=label;
+      try{if(typeof switchDockTab==='function')switchDockTab(tab);}catch(e){}
+      try{if(tab==='options'&&typeof renderToolOptions==='function')renderToolOptions();}catch(e){}
+      try{if(tab==='brushes'&&typeof renderBrushDock==='function')renderBrushDock();}catch(e){}
+      try{if(tab==='layers'&&typeof renderLayers==='function')renderLayers();}catch(e){}
+      setTimeout(refit,30);
+    }
+    function hide(){dock.classList.remove('ny-show','open','mobile-open','ny-open');setTimeout(refit,30);}
+    close.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();hide();});
+    function openForTool(tool){
+      var tab=(tool==='brush'||tool==='eraser')?'brushes':'options';
+      show(tab,'Opções — '+(labels[tool]||tool));
+    }
+    rail.addEventListener('click',function(ev){
+      var btn=ev.target.closest?ev.target.closest('button[data-tool]'):null;
+      if(!btn)return;
+      var tool=btn.getAttribute('data-tool');
+      setTimeout(function(){openForTool(tool);},0);
+    });
+    var bt=document.getElementById('bottomToolBtn');
+    if(bt)bt.addEventListener('click',function(){setTimeout(function(){openForTool((typeof state!=='undefined'&&state.tool)||'brush');},0);});
+    var bc=document.getElementById('bottomColorBtn');
+    if(bc)bc.addEventListener('click',function(){setTimeout(function(){show('color','Cor');},0);});
+    var bl=document.getElementById('bottomLayersBtn');
+    if(bl)bl.addEventListener('click',function(){setTimeout(function(){show('layers','Camadas');},0);});
+    new MutationObserver(function(){
+      if(dock.classList.contains('open')||dock.classList.contains('mobile-open')||dock.classList.contains('ny-open')){
+        dock.classList.remove('open','mobile-open','ny-open');
+        if(!dock.classList.contains('ny-show')){dock.classList.add('ny-show');setTimeout(refit,30);}
+      }
+    }).observe(dock,{attributes:true,attributeFilter:['class']});
+    var dragging=false,startX=0,startW=252;
+    grip.addEventListener('pointerdown',function(ev){
+      dragging=true;startX=ev.clientX;startW=dock.getBoundingClientRect().width;
+      try{grip.setPointerCapture(ev.pointerId);}catch(e){}
+      ev.preventDefault();ev.stopPropagation();
+    });
+    grip.addEventListener('pointermove',function(ev){
+      if(!dragging)return;
+      var max=Math.min(440,Math.floor(window.innerWidth*0.64));
+      var w=Math.max(150,Math.min(max,startW+(ev.clientX-startX)));
+      dock.style.setProperty('--ny-dock-w',w+'px');
+    });
+    function endDrag(){if(dragging){dragging=false;refit();}}
+    grip.addEventListener('pointerup',endDrag);
+    grip.addEventListener('pointercancel',endDrag);
+    hide();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+  else init();
+})();

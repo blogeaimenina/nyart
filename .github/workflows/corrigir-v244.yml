@@ -26,7 +26,7 @@ jobs:
           assert 'pinchPointers' not in s, 'pinça já existe'
           assert 'zoomLocked' in s, 'trava de zoom sumiu'
           s = troca(s, 'let isPanning = false;', 'let isPanning = false;\n  const pinchPointers = new Map(); let isPinching = false, pinchDist = 0, pinchMid = null;', 'variáveis da pinça')
-          down = '''mainCanvas.addEventListener('pointerdown', e => {
+          down = '''mainCanvas.addEventListener('pointerdown', (e) => {
               if(e.pointerType==='touch'){
                 pinchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
                 if(pinchPointers.size===2){
@@ -40,8 +40,8 @@ jobs:
                 if(pinchPointers.size>2) return;
               }
               if(isPinching) return;'''
-          s = troca(s, "mainCanvas.addEventListener('pointerdown', e => {", down, 'pointerdown')
-          move = '''mainCanvas.addEventListener('pointermove', e => {
+          s = troca(s, "mainCanvas.addEventListener('pointerdown', (e) => {", down, 'pointerdown')
+          move = '''mainCanvas.addEventListener('pointermove', (e) => {
               if(e.pointerType==='touch' && pinchPointers.has(e.pointerId)){
                 pinchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
                 if(isPinching && pinchPointers.size>=2){
@@ -68,7 +68,7 @@ jobs:
                 return;
               }
               if(isPinching) return;'''
-          s = troca(s, "mainCanvas.addEventListener('pointermove', e => {", move, 'pointermove')
+          s = troca(s, "mainCanvas.addEventListener('pointermove', (e) => {", move, 'pointermove')
           up = '''function finishPointer(e) {
               if(e && e.pointerType==='touch'){
                 pinchPointers.delete(e.pointerId);

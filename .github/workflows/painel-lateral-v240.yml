@@ -83,7 +83,7 @@ jobs:
               drag.addEventListener('pointerdown',e=>{
                 e.preventDefault(); e.stopPropagation();
                 const startX=e.clientX, startW=w; let raf=0;
-                drag.setPointerCapture(e.pointerId);
+                try{drag.setPointerCapture(e.pointerId);}catch(err){}
                 function move(ev){
                   const raw=startW+(ev.clientX-startX);
                   if(raw<112){ fechar(); cleanup(); return; }
@@ -92,7 +92,7 @@ jobs:
                 }
                 function cleanup(){ removeEventListener('pointermove',move); removeEventListener('pointerup',up); removeEventListener('pointercancel',up); }
                 function up(){ cleanup(); setW(w,true); void 0; }
-                addEventListener('pointermove',move);
+                addEventListener('pointermove',move); addEventListener('mousemove',move);
                 addEventListener('pointerup',up);
                 addEventListener('pointercancel',up);
               });
@@ -142,7 +142,7 @@ jobs:
               assert sb['x']>=fb['x']+fb['width']-2, 'painel esta sobre o desenho'
               assert sb['width']<antes-80, 'desenho nao encolheu com o painel aberto'
               pg.screenshot(path='painel-aberto.png')
-              hb=pg.locator('.ny-panel-drag').bounding_box()
+              hb=pg.locator('.ny-panel-drag').bounding_box(); print('alca',hb,pg.evaluate("()=>{const r=document.querySelector('.ny-panel-drag').getBoundingClientRect();const el=document.elementFromPoint(r.x+r.width/2,r.y+200);return el&&(el.className||el.id||el.tagName)}"))
               pg.mouse.move(hb['x']+hb['width']/2,hb['y']+200)
               pg.mouse.down(); pg.mouse.move(hb['x']-70,hb['y']+200,steps=12); pg.mouse.up()
               pg.wait_for_timeout(500)

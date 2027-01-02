@@ -18,11 +18,11 @@ jobs:
           assert '2.4.0' in idx, 'versao antiga nao encontrada no index'
           idx=idx.replace('2.4.0','2.4.1').replace('?v=231','?v=241')
           write('web/index.html',idx)
-          gradle=read('app/build.gradle')
-          gradle=re.sub(r'versionCode\s+25\b','versionCode 26',gradle)
+          gradle=read('app/build.gradle.kts')
+          gradle=re.sub(r'versionCode\s*=\s*25\b','versionCode = 26',gradle)
           gradle=gradle.replace('2.4.0','2.4.1')
-          assert 'versionCode 26' in gradle and '2.4.1' in gradle
-          write('app/build.gradle',gradle)
+          assert 'versionCode = 26' in gradle and '2.4.1' in gradle, gradle
+          write('app/build.gradle.kts',gradle)
           try:
               readme=read('README.md').replace('2.4.0','2.4.1')
               write('README.md',readme)
@@ -145,12 +145,12 @@ jobs:
           PY
           node --check web/app.js
           grep -n "NY241-PAINEL-ENCAIXADO" web/app.js web/style.css
-          grep -n "2.4.1" web/index.html app/build.gradle
+          grep -n "2.4.1" web/index.html app/build.gradle.kts
       - name: Commitar a correcao
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/index.html web/app.js web/style.css app/build.gradle README.md
+          git add web/index.html web/app.js web/style.css app/build.gradle.kts README.md
           git commit -m "v2.4.1: painel de opcoes encaixado ao lado da barra esquerda, com X e borda arrastavel"
           git push
           echo "HEAD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"

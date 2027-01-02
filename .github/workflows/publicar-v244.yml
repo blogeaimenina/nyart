@@ -1,0 +1,46 @@
+name: Publicar v2.4.4 pinça e trava MB
+
+on:
+  push:
+    paths:
+      - '.github/workflows/publicar-v244.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir pinça, trava e painel lateral
+        run: |
+          node --check web/app.js
+          grep -q pinchPointers web/app.js
+          grep -q zoomLocked web/app.js
+          grep -rq tool-rail web/
+          grep -q 'versionName = "2.4.4"' app/build.gradle.kts
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Copiar web para assets e compilar APK
+        run: |
+          mkdir -p app/src/main/assets/web
+          cp -r web/* app/src/main/assets/web/
+          gradle assembleDebug --stacktrace
+      - name: Publicar release v2.4.4 MB
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n1)
+          test -n "$APK"
+          cp "$APK" nyart-v2.4.4.apk
+          if gh release view v2.4.4 >/dev/null 2>&1; then
+            gh release upload v2.4.4 nyart-v2.4.4.apk --clobber
+            gh release edit v2.4.4 --title "Nyart v2.4.4 — Pinça e trava de zoom MB"
+          else
+            gh release create v2.4.4 nyart-v2.4.4.apk --target "$GITHUB_SHA" --title "Nyart v2.4.4 — Pinça e trava de zoom MB" --notes "Zoom com pinça de dois dedos de volta, com movimento da tela junto. A opção de travar zoom continua: com a trava ligada, a pinça não muda o zoom (só move a tela). Painel lateral da v2.4.3 mantido."
+          fi

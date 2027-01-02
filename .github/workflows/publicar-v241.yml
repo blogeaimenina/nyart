@@ -1,0 +1,36 @@
+name: Publicar Nyart v2.4.1
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Conferir correcao e compilar APK
+        run: |
+          grep -q "NY241-PAINEL-ENCAIXADO" web/app.js
+          grep -q "NY241-PAINEL-ENCAIXADO" web/style.css
+          grep -q "2.4.1" web/index.html
+          grep -q "versionCode = 26" app/build.gradle.kts
+          node --check web/app.js
+          mkdir -p app/src/main/assets
+          cp -r web/* app/src/main/assets/
+          grep -q "NY241-PAINEL-ENCAIXADO" app/src/main/assets/app.js
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          gradle assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk Nyart-v2.4.1.apk
+          ls -lh Nyart-v2.4.1.apk
+      - name: Publicar release v2.4.1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v2.4.1 Nyart-v2.4.1.apk --target "$GITHUB_SHA" --title "Nyart v2.4.1" --notes "Correcao do painel: clicar numa ferramenta da barra esquerda abre as opcoes dela num painel encaixado logo ao lado da barra esquerda, ocupando espaco proprio sem ficar sobre o desenho. O X fecha o painel e arrastar a borda direita encolhe ou alarga. Nao abre mais o painel grande na direita. Baixe o Nyart-v2.4.1.apk abaixo e instale por cima da versao anterior."

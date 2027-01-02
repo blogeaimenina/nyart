@@ -16,8 +16,8 @@ android {
     applicationId = "com.nyart.app"
     minSdk = 26
     targetSdk = 37
-    versionCode = 27
-    versionName = "2.4.2"
+    versionCode = 28
+    versionName = "2.4.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -3240,7 +3240,7 @@ dockEscondido();
     dock.appendChild(grip);
     var fly=document.getElementById('toolFlyout');
     if(fly)fly.style.display='none';
-    var labels={brush:'Pincel',eraser:'Borracha',smudge:'Borrar',blur:'Desfoque',bucket:'Balde',eyedropper:'Conta-gotas',wand:'Varinha',lasso:'Laço',transform:'Transformar',text:'Texto',shape:'Formas',stickers:'Adesivos',frame:'Moldura'};
+    var labels={brush:'Pincel',eraser:'Borracha',smudge:'Borrar',blur:'Desfoque',bucket:'Balde',eyedropper:'Conta-gotas',wand:'Varinha',lasso:'Laço',transform:'Transformar',text:'Texto',shape:'Formas',sticker:'Adesivos',frame:'Moldura'};
     function refit(){try{if(typeof fitCanvas==='function')fitCanvas();}catch(e){} try{window.dispatchEvent(new Event('resize'));}catch(e){}}
     function show(tab,label){
       dock.classList.remove('open','mobile-open','ny-open');
@@ -3258,14 +3258,15 @@ dockEscondido();
       var tab=(tool==='brush'||tool==='eraser')?'brushes':'options';
       show(tab,'Opções — '+(labels[tool]||tool));
     }
+    function toolFromBtn(btn){if(!btn)return 'brush';var t=btn.getAttribute('data-tool');if(t)return t;var txt=(btn.textContent||'')+' '+(btn.title||'');for(var k in labels){if(txt.indexOf(labels[k])>=0)return k;}return 'brush';}
     rail.addEventListener('click',function(ev){
-      var btn=ev.target.closest?ev.target.closest('button[data-tool]'):null;
+      var btn=ev.target.closest?ev.target.closest('button'):null;
       if(!btn)return;
-      var tool=btn.getAttribute('data-tool');
+      var tool=toolFromBtn(btn);
       setTimeout(function(){openForTool(tool);},0);
     });
     var bt=document.getElementById('bottomToolBtn');
-    if(bt)bt.addEventListener('click',function(){setTimeout(function(){openForTool(((document.querySelector('#toolRail button.active')||{}).dataset||{}).tool||'brush');},0);});
+    if(bt)bt.addEventListener('click',function(){setTimeout(function(){openForTool(toolFromBtn(document.querySelector('#toolRail button.active')));},0);});
     var bc=document.getElementById('bottomColorBtn');
     if(bc)bc.addEventListener('click',function(){setTimeout(function(){show('color','Cor');},0);});
     var bl=document.getElementById('bottomLayersBtn');

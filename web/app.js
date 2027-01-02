@@ -158,6 +158,7 @@
   // Pointer & stroke tracking
   let isDrawing = false;
   let isPanning = false;
+  const pinchPointers = new Map(); let isPinching = false, pinchDist = 0, pinchMid = null;
   let isDraggingShape = false;
   let isStraightPreview = false;
   let isDraggingLasso = false;
@@ -1511,6 +1512,19 @@
   }
 
   mainCanvas.addEventListener('pointerdown', (e) => {
+    if(e.pointerType==='touch'){
+      pinchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(pinchPointers.size===2){
+        isPinching=true; isDrawing=false; isPanning=false;
+        const p=[...pinchPointers.values()];
+        pinchDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+        pinchMid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+        try{mainCanvas.setPointerCapture(e.pointerId);}catch(err){}
+        return;
+      }
+      if(pinchPointers.size>2) return;
+    }
+    if(isPinching) return;
     e.preventDefault();
     mainCanvas.setPointerCapture(e.pointerId);
     lastClientX = e.clientX;
@@ -1589,6 +1603,32 @@
   });
 
   mainCanvas.addEventListener('pointermove', (e) => {
+    if(e.pointerType==='touch' && pinchPointers.has(e.pointerId)){
+      pinchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(isPinching && pinchPointers.size>=2){
+        const p=[...pinchPointers.values()].slice(0,2);
+        const dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+        const mid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+        if(pinchDist>0 && pinchMid){
+          if(state.zoomLocked){
+            state.panX+=mid.x-pinchMid.x; state.panY+=mid.y-pinchMid.y;
+          } else {
+            const rect=mainCanvas.getBoundingClientRect();
+            const oldZoom=state.zoom;
+            const newZoom=Math.max(.1,Math.min(16,oldZoom*dist/pinchDist));
+            const ratio=newZoom/oldZoom;
+            const cx=rect.width*.5+state.panX, cy=rect.height*.5+state.panY;
+            state.panX=(mid.x-rect.left)-rect.width*.5-((pinchMid.x-rect.left)-cx)*ratio;
+            state.panY=(mid.y-rect.top)-rect.height*.5-((pinchMid.y-rect.top)-cy)*ratio;
+            state.zoom=newZoom;
+          }
+          renderMainCanvas();
+        }
+        pinchDist=dist; pinchMid=mid;
+      }
+      return;
+    }
+    if(isPinching) return;
     if (isPanning && !state.zoomLocked) {
       state.panX += e.clientX - lastClientX;
       state.panY += e.clientY - lastClientY;
@@ -1667,7 +1707,15 @@
     renderMainCanvas();
   });
 
-  function finishPointer() {
+  function finishPointer(e) {
+    if(e && e.pointerType==='touch'){
+      pinchPointers.delete(e.pointerId);
+      if(isPinching){
+        if(pinchPointers.size<2){isPinching=false; pinchDist=0; pinchMid=null;}
+        isDrawing=false; isPanning=false;
+        return;
+      }
+    }
     clearTimeout(smartHoldTimer);
     isPanning = false;
     isDraggingTransform = false;

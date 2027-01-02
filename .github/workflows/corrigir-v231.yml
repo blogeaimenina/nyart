@@ -34,7 +34,7 @@ jobs:
           #nyBrushFlyout[hidden]{display:none!important}
           .ny-fly-head{display:flex;justify-content:space-between;align-items:center;padding:2px 2px 8px;color:#7a3b63;font-size:15px}
           .ny-fly-x{border:0;background:#ffe7f2;border-radius:999px;width:34px;height:34px;font-size:15px}
-          @media(max-width:900px){#toolRail{width:58px;flex:0 0 58px}#nyBrushFlyout{left:64px}}
+          #nyBrushFlyout .brush-grid{display:grid!important;visibility:visible!important;opacity:1!important} #nyBrushFlyout .dock-section,#nyBrushFlyout .brush-card{display:block!important;visibility:visible!important;opacity:1!important;height:auto!important;min-height:44px} @media(max-width:900px){#toolRail{width:58px;flex:0 0 58px}#nyBrushFlyout{left:64px}}
           '''
               css.write_text(c)
           js = pathlib.Path('web/app.js'); j = js.read_text()
@@ -93,7 +93,7 @@ jobs:
               t=p.read_text().replace('2.3.0','2.3.1')
               t=re.sub(r'(versionCode\s+)(\d+)', lambda m: m.group(1)+str(int(m.group(2))+1), t, count=1)
               p.write_text(t)
-          j=js.read_text(); j=j.replace("new MutationObserver(function(){fix();}).observe(document.body,{childList:true,subtree:true});",""); j=j.replace("new MutationObserver(addMenu).observe(document.body,{childList:true,subtree:true});",""); js.write_text(j); print('patch ok')
+          j=js.read_text(); j=j.replace("new MutationObserver(function(){fix();}).observe(document.body,{childList:true,subtree:true});",""); j=j.replace("new MutationObserver(addMenu).observe(document.body,{childList:true,subtree:true});",""); j=re.sub(r"new MutationObserver\(function\(\)\{marcar\(\);posicionar\(\);\}\)\.observe\(railEl[^;]*;","",j); j=re.sub(r"new MutationObserver\(addMenu\)\.observe\(ddEl[^;]*;","",j); js.write_text(j); print('patch ok')
           PY
       - name: Sintaxe e marcadores
         run: |

@@ -778,7 +778,7 @@ html,body{height:100dvh}
    Sem painel grande na direita, sem flutuar sobre o desenho. */
 .workspace{display:flex!important;flex-direction:row!important;align-items:stretch!important}
 #toolRail{flex:0 0 auto!important}
-.stage-wrap{flex:1 1 0!important;min-width:0!important}
+.canvas-stage{flex:1 1 0!important;min-width:0!important}
 #toolFlyout,#nySidePanel{display:none!important}
 #rightDock.ny-docked{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;flex:0 0 var(--ny-dock-w,252px)!important;width:var(--ny-dock-w,252px)!important;max-width:64vw!important;min-width:150px!important;height:auto!important;max-height:none!important;z-index:5!important;border-left:2px solid #f3c6da!important;border-right:2px solid #e7548f!important;box-shadow:none!important;overflow:hidden!important}
 #rightDock.ny-docked:not(.ny-show){display:none!important}

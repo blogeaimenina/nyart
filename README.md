@@ -1,7 +1,7 @@
-# Nyart v2.4.1 💗  Ao clicar em Pincel/lápis/borracha etc. na lateral, os tipos abrem ao lado da ferramenta (não só embaixo), no design rosinha, com camadas escondidas e menu atualizado. Publicado por cima no mesmo link plain: https://blogeaimenina.github.io/nyart/  ---  # Nyart v2.2.0 💗
+# Nyart v2.4.2 💗  Ao clicar em Pincel/lápis/borracha etc. na lateral, os tipos abrem ao lado da ferramenta (não só embaixo), no design rosinha, com camadas escondidas e menu atualizado. Publicado por cima no mesmo link plain: https://blogeaimenina.github.io/nyart/  ---  # Nyart v2.2.0 💗
 
 Baixar o APK (link direto):
-https://github.com/blogeaimenina/nyart/releases/download/v2.4.1/Nyart-v2.4.1.apk
+https://github.com/blogeaimenina/nyart/releases/download/v2.4.2/Nyart-v2.4.2.apk
 
 Design anterior bonitinho rosa/roxo de volta (painel como estava), com laterais recolhíveis de ferramentas e de camadas em miniatura, cor de fundo da camada, + camada, cadeado, opacidade, excluir, adicionar foto com extrair linhas (pintar na camada de baixo), olhinho, pincel/lápis/tinteiro/borracha e vários tipos de caneta, espessura/opacidade/cor e botão Atualizar app dentro do app.
 
@@ -15,7 +15,7 @@ App de desenhar e pintar **grátis, leve e em português**, para Android e PC/we
 
 ## 📥 Baixar / abrir
 
-- **Android (APK):** https://github.com/blogeaimenina/nyart/releases/download/v2.4.1/Nyart-v2.4.1.apk
+- **Android (APK):** https://github.com/blogeaimenina/nyart/releases/download/v2.4.2/Nyart-v2.4.2.apk
 - **PC / web:** https://blogeaimenina.github.io/nyart/
 
 ## ✨ O que mudou na 2.1.0

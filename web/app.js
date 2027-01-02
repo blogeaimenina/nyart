@@ -3218,7 +3218,7 @@ dockEscondido();
   function init(){
     var dock=document.getElementById('rightDock');
     var rail=document.getElementById('toolRail');
-    var stage=document.querySelector('.stage-wrap');
+    var stage=document.getElementById('canvasStage');
     if(!dock||!rail||!stage||dock.dataset.ny241)return;
     dock.dataset.ny241='1';
     dock.classList.remove('open','mobile-open','ny-open');
@@ -3240,13 +3240,13 @@ dockEscondido();
     dock.appendChild(grip);
     var fly=document.getElementById('toolFlyout');
     if(fly)fly.style.display='none';
-    var labels={brush:'Pincel',eraser:'Borracha',smudge:'Borrar',blur:'Desfoque',bucket:'Balde',eyedropper:'Conta-gotas',wand:'Varinha',lasso:'Laço',transform:'Transformar',text:'Texto',shapes:'Formas',stickers:'Adesivos',frame:'Moldura'};
+    var labels={brush:'Pincel',eraser:'Borracha',smudge:'Borrar',blur:'Desfoque',bucket:'Balde',eyedropper:'Conta-gotas',wand:'Varinha',lasso:'Laço',transform:'Transformar',text:'Texto',shape:'Formas',stickers:'Adesivos',frame:'Moldura'};
     function refit(){try{if(typeof fitCanvas==='function')fitCanvas();}catch(e){} try{window.dispatchEvent(new Event('resize'));}catch(e){}}
     function show(tab,label){
       dock.classList.remove('open','mobile-open','ny-open');
       dock.classList.add('ny-show');
       if(label)title.textContent=label;
-      try{if(typeof switchDockTab==='function')switchDockTab(tab);}catch(e){}
+      var tb=dock.querySelector('.dock-tab[data-tab="'+tab+'"]');if(tb)tb.click();
       try{if(tab==='options'&&typeof renderToolOptions==='function')renderToolOptions();}catch(e){}
       try{if(tab==='brushes'&&typeof renderBrushDock==='function')renderBrushDock();}catch(e){}
       try{if(tab==='layers'&&typeof renderLayers==='function')renderLayers();}catch(e){}
@@ -3265,7 +3265,7 @@ dockEscondido();
       setTimeout(function(){openForTool(tool);},0);
     });
     var bt=document.getElementById('bottomToolBtn');
-    if(bt)bt.addEventListener('click',function(){setTimeout(function(){openForTool((typeof state!=='undefined'&&state.tool)||'brush');},0);});
+    if(bt)bt.addEventListener('click',function(){setTimeout(function(){openForTool(((document.querySelector('#toolRail button.active')||{}).dataset||{}).tool||'brush');},0);});
     var bc=document.getElementById('bottomColorBtn');
     if(bc)bc.addEventListener('click',function(){setTimeout(function(){show('color','Cor');},0);});
     var bl=document.getElementById('bottomLayersBtn');

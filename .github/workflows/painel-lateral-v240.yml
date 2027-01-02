@@ -28,8 +28,8 @@ jobs:
           #nySidePanel[hidden]{display:none!important}
           #nySidePanel>.ny-docked-flyout{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding-right:26px!important;box-sizing:border-box}
           #nySidePanel.ny-narrow .ny-docked-flyout div{grid-template-columns:1fr!important}
-          .ny-panel-x{position:absolute;top:6px;right:24px;z-index:8;width:34px;height:34px;border:0;border-radius:50%;background:#ff5fa2;color:#fff;font-size:17px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-          .ny-panel-drag{position:absolute;top:0;right:0;z-index:8;width:20px;height:100%;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent,rgba(255,95,162,.16));display:flex;align-items:center;justify-content:center;color:#d63384;font-size:20px;user-select:none;-webkit-user-select:none}
+          .ny-panel-x{position:absolute;top:6px;right:24px;z-index:20;width:34px;height:34px;border:0;border-radius:50%;background:#ff5fa2;color:#fff;font-size:17px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+          .ny-panel-drag{position:absolute;top:0;right:0;z-index:20;width:20px;height:100%;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent,rgba(255,95,162,.16));display:flex;align-items:center;justify-content:center;color:#d63384;font-size:20px;user-select:none;-webkit-user-select:none}
           .ny-panel-drag::after{content:'\22EE';pointer-events:none}
           '''
           s=read('web/style.css')
@@ -90,11 +90,11 @@ jobs:
                   setW(raw,false);
                   if(!raf) raf=requestAnimationFrame(()=>{raf=0;void 0;});
                 }
-                function cleanup(){ drag.removeEventListener('pointermove',move); drag.removeEventListener('pointerup',up); drag.removeEventListener('pointercancel',up); }
+                function cleanup(){ removeEventListener('pointermove',move); removeEventListener('pointerup',up); removeEventListener('pointercancel',up); }
                 function up(){ cleanup(); setW(w,true); void 0; }
-                drag.addEventListener('pointermove',move);
-                drag.addEventListener('pointerup',up);
-                drag.addEventListener('pointercancel',up);
+                addEventListener('pointermove',move);
+                addEventListener('pointerup',up);
+                addEventListener('pointercancel',up);
               });
               drag.addEventListener('dblclick',e=>{e.stopPropagation();setW(252,true);void 0;});
               const obs=new MutationObserver(sync);

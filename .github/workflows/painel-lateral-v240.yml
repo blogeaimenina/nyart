@@ -25,7 +25,7 @@ jobs:
           css = r'''
           /* v2.4.0: opcoes da ferramenta em painel lateral encaixado (nao flutua sobre o desenho) */
           #nySidePanel{position:relative;flex:0 0 var(--ny-panel-w,252px);width:var(--ny-panel-w,252px);max-width:68vw;align-self:stretch;overflow:hidden;background:#fff7fb;border-right:2px solid #f3c6dd;z-index:60}
-          #nySidePanel[hidden]{display:none!important}
+          #nySidePanel[hidden]{display:none!important}           .canvas-stage{overflow:hidden!important}           .canvas-stage canvas{max-width:100%!important;max-height:100%!important}
           #nySidePanel>.ny-docked-flyout{position:relative!important;z-index:1!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding-right:26px!important;box-sizing:border-box}
           #nySidePanel.ny-narrow .ny-docked-flyout div{grid-template-columns:1fr!important}
           .ny-panel-x{position:absolute;top:6px;right:24px;z-index:50;width:34px;height:34px;border:0;border-radius:50%;background:#ff5fa2;color:#fff;font-size:17px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
@@ -73,7 +73,7 @@ jobs:
               function sync(){
                 const open=flyouts.some(visible);
                 panel.hidden=!open;
-                if(open!==wasOpen){ wasOpen=open; setTimeout(()=>void 0,60); }
+                if(open!==wasOpen){ wasOpen=open; setTimeout(()=>dispatchEvent(new Event('resize')),60); }
               }
               function fechar(){
                 flyouts.forEach(f=>{ const b=f.querySelector('[data-close]'); if(b) b.click(); f.hidden=true; });
@@ -88,7 +88,7 @@ jobs:
                   const raw=startW+(ev.clientX-startX);
                   if(raw<112){ fechou=true; fechar(); cleanup(); return; }
                   setW(raw,false);
-                  if(!raf) raf=requestAnimationFrame(()=>{raf=0;void 0;});
+                  if(!raf) raf=requestAnimationFrame(()=>{raf=0;dispatchEvent(new Event('resize'));});
                 }
                 function cleanup(){ removeEventListener('pointermove',move); removeEventListener('pointerup',up); removeEventListener('pointercancel',up); }
                 function up(){ cleanup(); setW(w,true); if(!fechou)setTimeout(()=>{flyouts.forEach(f=>{f.hidden=false;});sync();},80); }
@@ -96,7 +96,7 @@ jobs:
                 addEventListener('pointerup',up);
                 addEventListener('pointercancel',up);
               });
-              drag.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();}); drag.addEventListener('dblclick',e=>{e.stopPropagation();setW(252,true);void 0;});
+              drag.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();}); drag.addEventListener('dblclick',e=>{e.stopPropagation();setW(252,true);dispatchEvent(new Event('resize'));});
               const obs=new MutationObserver(sync);
               flyouts.forEach(f=>obs.observe(f,{attributes:true,attributeFilter:['hidden','class','style']}));
               sync();

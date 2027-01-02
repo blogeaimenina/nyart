@@ -14,7 +14,7 @@ jobs:
           import pathlib
           def read(p): return pathlib.Path(p).read_text(encoding='utf-8')
           def write(p,s): pathlib.Path(p).write_text(s,encoding='utf-8')
-          for p in ['web/index.html','web/app.js','README.md','.github/workflows/build.yml']:
+          for p in ['web/index.html','web/app.js','README.md']:
               s=read(p)
               assert '2.3.1' in s or p=='web/app.js', p
               write(p, s.replace('2.3.1','2.4.0'))
@@ -177,6 +177,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/index.html web/app.js web/style.css README.md app/build.gradle.kts .github/workflows/build.yml
+          git add web/index.html web/app.js web/style.css README.md app/build.gradle.kts
           git commit -m "v2.4.0: opcoes da ferramenta em painel lateral encaixado, X fecha e arrastar encolhe"
           git push

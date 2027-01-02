@@ -326,7 +326,7 @@ fun EditorScreenContent(
                             expanded = showMainMenu,
                             onDismissRequest = { showMainMenu = false }
                         ) {
-        DropdownMenuItem(text = { Text("🔄 Atualizar aplicativo") }, onClick = { showMainMenu = false; uriHandler.openUri("https://github.com/blogeaimenina/nyart/releases/download/v2.2.0/Nyart-v2.2.0.apk") })
+        DropdownMenuItem(text = { Text("🔄 Atualizar aplicativo") }, onClick = { showMainMenu = false; uriHandler.openUri("https://github.com/blogeaimenina/nyart/releases/download/v2.3.1/Nyart-v2.3.1.apk") })
         HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text("Guardar imagem (PNG transparente)", fontWeight = FontWeight.SemiBold) },

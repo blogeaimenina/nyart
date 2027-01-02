@@ -96,7 +96,7 @@ jobs:
                 addEventListener('pointerup',up);
                 addEventListener('pointercancel',up);
               });
-              drag.addEventListener('dblclick',e=>{e.stopPropagation();setW(252,true);void 0;});
+              drag.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();}); drag.addEventListener('dblclick',e=>{e.stopPropagation();setW(252,true);void 0;});
               const obs=new MutationObserver(sync);
               flyouts.forEach(f=>obs.observe(f,{attributes:true,attributeFilter:['hidden','class','style']}));
               sync();

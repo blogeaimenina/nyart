@@ -28,7 +28,7 @@ jobs:
           #nySidePanel[hidden]{display:none!important}           .canvas-stage{overflow:hidden!important}.canvas-stage canvas{max-width:100%!important;height:auto!important}           .canvas-stage canvas{max-width:100%!important;max-height:100%!important}
           #nySidePanel>.ny-docked-flyout{position:relative!important;z-index:1!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding-right:26px!important;box-sizing:border-box}
           #nySidePanel.ny-narrow .ny-docked-flyout div{grid-template-columns:1fr!important}
-          .ny-panel-x{position:absolute;top:6px;left:6px;z-index:50;width:34px;height:34px;border:0;border-radius:50%;background:#ff5fa2;color:#fff;font-size:17px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+          .ny-panel-x{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:absolute;top:6px;left:6px;z-index:50;width:34px;height:34px;border:0;border-radius:50%;background:#ff5fa2;color:#fff;font-size:17px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
           .ny-panel-drag{position:absolute;top:0;right:0;z-index:50;width:20px;height:100%;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent,rgba(255,95,162,.16));display:flex;align-items:center;justify-content:center;color:#d63384;font-size:20px;user-select:none;-webkit-user-select:none}
           .ny-panel-drag::after{content:'\22EE';pointer-events:none}
           '''
@@ -151,7 +151,7 @@ jobs:
               assert fb2['width']<fb['width']-40, 'arrastar nao encolheu o painel'
               assert sb2['width']>sb['width']+40, 'desenho nao cresceu ao encolher o painel'
               pg.screenshot(path='painel-encolhido.png')
-              print('xdiag',pg.locator('.ny-panel-x').bounding_box(),pg.evaluate("()=>{const x=document.querySelector('.ny-panel-x');const r=x.getBoundingClientRect();const el=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {panelHidden:document.getElementById('nySidePanel').hidden,flyHidden:document.getElementById('nyBrushFlyout').hidden,sobre:el&&(el.className||el.id||el.tagName)}}")); pg.click('.ny-panel-x')
+              print('xdiag',pg.locator('.ny-panel-x').bounding_box(),pg.evaluate("()=>{const x=document.querySelector('.ny-panel-x');const r=x.getBoundingClientRect();const el=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {panelHidden:document.getElementById('nySidePanel').hidden,flyHidden:document.getElementById('nyBrushFlyout').hidden,sobre:el&&(el.className||el.id||el.tagName),estilo:(()=>{const c=getComputedStyle(x);return [c.display,c.visibility,c.opacity,c.pointerEvents,c.position,c.zIndex]})()}}")); pg.click('.ny-panel-x')
               pg.wait_for_timeout(500)
               assert not fly.is_visible(), 'X nao fechou o painel'
               assert stage()['width']>sb2['width']+60, 'desenho nao voltou ao fechar'
@@ -161,7 +161,7 @@ jobs:
               fb3=fly.bounding_box(); sb3=stage()
               print('balde painel',fb3,'desenho',sb3)
               assert sb3['x']>=fb3['x']+fb3['width']-2, 'painel do balde sobre o desenho'
-              print('xdiag',pg.locator('.ny-panel-x').bounding_box(),pg.evaluate("()=>{const x=document.querySelector('.ny-panel-x');const r=x.getBoundingClientRect();const el=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {panelHidden:document.getElementById('nySidePanel').hidden,flyHidden:document.getElementById('nyBrushFlyout').hidden,sobre:el&&(el.className||el.id||el.tagName)}}")); pg.click('.ny-panel-x'); pg.wait_for_timeout(400)
+              print('xdiag',pg.locator('.ny-panel-x').bounding_box(),pg.evaluate("()=>{const x=document.querySelector('.ny-panel-x');const r=x.getBoundingClientRect();const el=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {panelHidden:document.getElementById('nySidePanel').hidden,flyHidden:document.getElementById('nyBrushFlyout').hidden,sobre:el&&(el.className||el.id||el.tagName),estilo:(()=>{const c=getComputedStyle(x);return [c.display,c.visibility,c.opacity,c.pointerEvents,c.position,c.zIndex]})()}}")); pg.click('.ny-panel-x'); pg.wait_for_timeout(400)
               assert not fly.is_visible()
               print('erros de pagina:',erros)
               b.close()

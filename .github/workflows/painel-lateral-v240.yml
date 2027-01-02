@@ -132,7 +132,7 @@ jobs:
               assert '2.4.0' in pg.title(), pg.title()
               stage=lambda: pg.locator('.canvas-stage').bounding_box()
               antes=stage()['width']
-              pg.click('button[data-tool="brush"]')
+              pg.locator('.tool-rail button',has_text='Pincel').first.click()
               pg.wait_for_timeout(700)
               fly=pg.locator('#toolFlyout')
               assert fly.is_visible(), 'painel do pincel nao abriu'
@@ -155,7 +155,7 @@ jobs:
               pg.wait_for_timeout(500)
               assert not fly.is_visible(), 'X nao fechou o painel'
               assert stage()['width']>sb2['width']+60, 'desenho nao voltou ao fechar'
-              pg.click('button[data-tool="fill"]')
+              pg.locator('.tool-rail button',has_text='Balde').first.click()
               pg.wait_for_timeout(700)
               assert fly.is_visible(), 'painel do balde nao abriu'
               fb3=fly.bounding_box(); sb3=stage()

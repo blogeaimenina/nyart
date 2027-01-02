@@ -60,7 +60,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             VERSION="${GITHUB_REF_NAME}"
           else
-            VERSION="v2.3.0"
+            VERSION="v2.3.1"
           fi
           cp "$APK" "Nyart-${VERSION}.apk"
           ls -lh "Nyart-${VERSION}.apk"
@@ -78,4 +78,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.APK_NAME }}
-          tag_name: v2.3.0
+          tag_name: v2.3.1

@@ -73,7 +73,7 @@ jobs:
               function sync(){
                 const open=flyouts.some(visible);
                 panel.hidden=!open;
-                if(open!==wasOpen){ wasOpen=open; setTimeout(()=>dispatchEvent(new Event('resize')),60); }
+                if(open!==wasOpen){ wasOpen=open; setTimeout(()=>void 0,60); }
               }
               function fechar(){
                 flyouts.forEach(f=>{ const b=f.querySelector('[data-close]'); if(b) b.click(); f.hidden=true; });
@@ -88,15 +88,15 @@ jobs:
                   const raw=startW+(ev.clientX-startX);
                   if(raw<112){ fechar(); cleanup(); return; }
                   setW(raw,false);
-                  if(!raf) raf=requestAnimationFrame(()=>{raf=0;dispatchEvent(new Event('resize'));});
+                  if(!raf) raf=requestAnimationFrame(()=>{raf=0;void 0;});
                 }
                 function cleanup(){ drag.removeEventListener('pointermove',move); drag.removeEventListener('pointerup',up); drag.removeEventListener('pointercancel',up); }
-                function up(){ cleanup(); setW(w,true); dispatchEvent(new Event('resize')); }
+                function up(){ cleanup(); setW(w,true); void 0; }
                 drag.addEventListener('pointermove',move);
                 drag.addEventListener('pointerup',up);
                 drag.addEventListener('pointercancel',up);
               });
-              drag.addEventListener('dblclick',e=>{e.stopPropagation();setW(252,true);dispatchEvent(new Event('resize'));});
+              drag.addEventListener('dblclick',e=>{e.stopPropagation();setW(252,true);void 0;});
               const obs=new MutationObserver(sync);
               flyouts.forEach(f=>obs.observe(f,{attributes:true,attributeFilter:['hidden','class','style']}));
               sync();
@@ -135,7 +135,7 @@ jobs:
               pg.locator('.tool-rail button',has_text='Pincel').first.click()
               pg.wait_for_timeout(700)
               fly=pg.locator('#toolFlyout')
-              assert fly.is_visible(), 'painel do pincel nao abriu'
+              print('diag',pg.evaluate("()=>{const f=document.getElementById('toolFlyout');const p=document.getElementById('nySidePanel');return {fly:!!f,hidden:f&&f.hidden,cls:f&&f.className,parent:f&&f.parentElement&&(f.parentElement.id||f.parentElement.className),panel:!!p,panelHidden:p&&p.hidden,txt:f&&f.innerText.slice(0,120)}}")); pg.screenshot(path='painel-aberto.png'); assert fly.is_visible(), 'painel do pincel nao abriu'
               fb=fly.bounding_box(); rb=pg.locator('.tool-rail').bounding_box(); sb=stage()
               print('rail',rb,'painel',fb,'desenho',sb,'antes',antes)
               assert abs(fb['x']-(rb['x']+rb['width']))<3, 'painel nao esta colado na barra lateral'

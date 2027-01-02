@@ -16,14 +16,13 @@ jobs:
           python3 - <<'PY'
           import os, re, sys
           NEW_URL = "https://github.com/blogeaimenina/nyart/releases/download/v2.3.1/Nyart-v2.3.1.apk"
-          SKIP = {".github/workflows/publicar-v231.yml", ".github/workflows/corrigir-v231.yml", ".github/workflows/build.yml"}
           EXT = (".kt", ".md", ".yml", ".html", ".js", ".kts")
           changed = []
           for root, dirs, files in os.walk("."):
               dirs[:] = [d for d in dirs if d != ".git"]
               for fn in files:
                   path = os.path.relpath(os.path.join(root, fn), ".")
-                  if path in SKIP or not path.endswith(EXT):
+                  if path.startswith(".github/workflows/") or not path.endswith(EXT):
                       continue
                   with open(path, encoding="utf-8", errors="ignore") as f:
                       old = f.read()
@@ -32,8 +31,10 @@ jobs:
                   if path == "app/build.gradle.kts":
                       new = new.replace('versionName = "2.3.0"', 'versionName = "2.3.1"')
                       new = re.sub(r"versionCode = 23\b", "versionCode = 24", new)
-                  if path == "README.md" and not new.startswith("# Nyart v2.3.1"):
-                      new = "# Nyart v2.3.1\n\nBaixar o APK (link direto):\n" + NEW_URL + "\n\n---\n\n" + new
+                  if path == "README.md":
+                      new = re.sub(r"\[Baixar[^\]]*\]\([^)]*releases/download/[^)]*\)", "Baixar o APK (link direto):\n" + NEW_URL, new)
+                      if "\n" + NEW_URL not in new:
+                          new = new.replace("\n", "\n\nBaixar o APK (link direto):\n" + NEW_URL + "\n", 1)
                   if new != old:
                       with open(path, "w", encoding="utf-8") as f:
                           f.write(new)
@@ -50,7 +51,7 @@ jobs:
                       found.append(p)
           print("Link novo dentro do app em:", found)
           assert found, "link v2.3.1 nao encontrado dentro do app"
-          assert NEW_URL in open("README.md", encoding="utf-8").read()
+          assert "\n" + NEW_URL in open("README.md", encoding="utf-8").read()
           print("OK: versao 2.3.1 e link direto conferidos")
           PY
           git diff --stat
@@ -59,6 +60,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
+          git status --short
           if git diff --cached --quiet; then
             echo "Nada para commitar (ja estava corrigido)"
           else

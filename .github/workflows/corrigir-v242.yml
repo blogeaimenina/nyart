@@ -1,0 +1,70 @@
+name: Corrigir painel v2.4.2
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  corrigir-e-publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Corrigir seletor do painel encaixado
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          def read(p): return pathlib.Path(p).read_text(encoding='utf-8')
+          def write(p,s): pathlib.Path(p).write_text(s,encoding='utf-8')
+          def rep(s,a,b,p):
+              assert a in s, (p,a)
+              return s.replace(a,b)
+          idx=rep(read('web/index.html'),'2.4.1','2.4.2','index')
+          idx=idx.replace('?v=241','?v=242')
+          write('web/index.html',idx)
+          gradle=rep(read('app/build.gradle.kts'),'versionCode = 26','versionCode = 27','gradle')
+          gradle=gradle.replace('2.4.1','2.4.2')
+          write('app/build.gradle.kts',gradle)
+          write('README.md',read('README.md').replace('2.4.1','2.4.2'))
+          js=read('web/app.js')
+          js=rep(js,"document.querySelector('.stage-wrap')","document.getElementById('canvasStage')",'app.js stage')
+          js=rep(js,"try{if(typeof switchDockTab==='function')switchDockTab(tab);}catch(e){}","var tb=dock.querySelector('.dock-tab[data-tab=\"'+tab+'\"]');if(tb)tb.click();",'app.js tab')
+          js=rep(js,"openForTool((typeof state!=='undefined'&&state.tool)||'brush')","openForTool(((document.querySelector('#toolRail button.active')||{}).dataset||{}).tool||'brush')",'app.js bottom')
+          js=js.replace("shapes:'Formas'","shape:'Formas'")
+          write('web/app.js',js)
+          css=rep(read('web/style.css'),'.stage-wrap{flex:1 1 0!important;min-width:0!important}','.canvas-stage{flex:1 1 0!important;min-width:0!important}','style.css')
+          write('web/style.css',css)
+          print('v2.4.2 ok')
+          PY
+          node --check web/app.js
+          grep -n "canvasStage" web/app.js | head
+          grep -n "2.4.2" web/index.html app/build.gradle.kts
+      - name: Commitar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/index.html web/app.js web/style.css app/build.gradle.kts README.md
+          git commit -m "v2.4.2: painel encaixado abre ao clicar na ferramenta (seletor canvasStage)"
+          git push
+          echo "HEAD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Compilar APK
+        run: |
+          mkdir -p app/src/main/assets
+          cp -r web/* app/src/main/assets/
+          grep -q "NY241-PAINEL-ENCAIXADO" app/src/main/assets/app.js
+          grep -q "getElementById('canvasStage')" app/src/main/assets/app.js
+          grep -q "2.4.2" app/src/main/assets/index.html
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          gradle assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk Nyart-v2.4.2.apk
+          ls -lh Nyart-v2.4.2.apk
+      - name: Publicar release v2.4.2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v2.4.2 Nyart-v2.4.2.apk --target "$HEAD_SHA" --title "Nyart v2.4.2" --notes "Painel corrigido de verdade: clicar numa ferramenta da barra esquerda (ex.: Balde) abre as opcoes dela num painel encaixado logo ao lado da barra esquerda, ocupando espaco proprio sem ficar sobre o desenho e sem painel grande na direita. O X no topo do painel fecha, e arrastar a borda direita do painel encolhe ou alarga. Baixe o Nyart-v2.4.2.apk abaixo e instale por cima da versao anterior."

@@ -21,16 +21,33 @@ jobs:
           grep -q zoomLocked web/app.js
           grep -rq tool-rail web/
           grep -q 'versionName = "2.4.4"' app/build.gradle.kts
-      - uses: actions/setup-java@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
-          distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Copiar web para assets e compilar APK
+          distribution: 'temurin'
+          cache: gradle
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Ensure debug keystore
         run: |
-          mkdir -p app/src/main/assets/web
-          cp -r web/* app/src/main/assets/web/
-          gradle assembleDebug --stacktrace
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+      - name: Copy web version into Android assets
+        run: |
+          mkdir -p app/src/main/assets
+          cp web/index.html app/src/main/assets/index.html
+          cp web/style.css app/src/main/assets/style.css
+          cp web/app.js app/src/main/assets/app.js
+          cp web/manifest.webmanifest app/src/main/assets/manifest.webmanifest 2>/dev/null || true
+          cp web/sw.js app/src/main/assets/sw.js 2>/dev/null || true
+          cp web/icon-192.png app/src/main/assets/icon-192.png 2>/dev/null || true
+          cp web/icon-512.png app/src/main/assets/icon-512.png 2>/dev/null || true
+          cp web/favicon.svg app/src/main/assets/favicon.svg 2>/dev/null || true
+          cp web/*.png app/src/main/assets/ 2>/dev/null || true
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --stacktrace
       - name: Publicar release v2.4.4 MB
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

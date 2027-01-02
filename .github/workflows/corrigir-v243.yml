@@ -1,0 +1,77 @@
+name: Corrigir painel v2.4.3
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  corrigir-e-publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Identificar ferramenta pelo rotulo do botao
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          def read(p): return pathlib.Path(p).read_text(encoding='utf-8')
+          def write(p,s): pathlib.Path(p).write_text(s,encoding='utf-8')
+          def rep(s,a,b,p):
+              assert a in s, (p,a)
+              return s.replace(a,b)
+          idx=rep(read('web/index.html'),'2.4.2','2.4.3','index').replace('?v=242','?v=243')
+          write('web/index.html',idx)
+          gradle=rep(read('app/build.gradle.kts'),'versionCode = 27','versionCode = 28','gradle').replace('2.4.2','2.4.3')
+          write('app/build.gradle.kts',gradle)
+          write('README.md',read('README.md').replace('2.4.2','2.4.3'))
+          js=read('web/app.js')
+          js=js.replace("stickers:'Adesivos'","sticker:'Adesivos'")
+          old='''rail.addEventListener('click',function(ev){
+                var btn=ev.target.closest?ev.target.closest('button[data-tool]'):null;
+                if(!btn)return;
+                var tool=btn.getAttribute('data-tool');
+                setTimeout(function(){openForTool(tool);},0);
+              });'''
+          new='''function toolFromBtn(btn){if(!btn)return 'brush';var t=btn.getAttribute('data-tool');if(t)return t;var txt=(btn.textContent||'')+' '+(btn.title||'');for(var k in labels){if(txt.indexOf(labels[k])>=0)return k;}return 'brush';}
+              rail.addEventListener('click',function(ev){
+                var btn=ev.target.closest?ev.target.closest('button'):null;
+                if(!btn)return;
+                var tool=toolFromBtn(btn);
+                setTimeout(function(){openForTool(tool);},0);
+              });'''
+          js=rep(js,old,new,'app.js rail')
+          js=rep(js,"openForTool(((document.querySelector('#toolRail button.active')||{}).dataset||{}).tool||'brush')","openForTool(toolFromBtn(document.querySelector('#toolRail button.active')))",'app.js bottom')
+          write('web/app.js',js)
+          print('v2.4.3 ok')
+          PY
+          node --check web/app.js
+          grep -n "toolFromBtn" web/app.js
+          grep -n "2.4.3" web/index.html app/build.gradle.kts
+      - name: Commitar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/index.html web/app.js app/build.gradle.kts README.md
+          git commit -m "v2.4.3: painel encaixado abre ao clicar na ferramenta da lateral esquerda"
+          git push
+          echo "HEAD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Compilar APK
+        run: |
+          mkdir -p app/src/main/assets
+          cp -r web/* app/src/main/assets/
+          grep -q "toolFromBtn" app/src/main/assets/app.js
+          grep -q "2.4.3" app/src/main/assets/index.html
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          gradle assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk Nyart-v2.4.3.apk
+          ls -lh Nyart-v2.4.3.apk
+      - name: Publicar release v2.4.3
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v2.4.3 Nyart-v2.4.3.apk --target "$HEAD_SHA" --title "Nyart v2.4.3" --notes "Painel corrigido: clicar numa ferramenta da barra esquerda (ex.: Balde) abre as opcoes dela num painel encaixado logo ao lado da barra esquerda, ocupando espaco proprio sem ficar sobre o desenho e sem painel grande na direita. O X no topo do painel fecha, e arrastar a borda direita do painel encolhe ou alarga. Baixe o Nyart-v2.4.3.apk abaixo e instale por cima da versao anterior."

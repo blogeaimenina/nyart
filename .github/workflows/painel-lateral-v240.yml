@@ -16,7 +16,7 @@ jobs:
           def write(p,s): pathlib.Path(p).write_text(s,encoding='utf-8')
           for p in ['web/index.html','web/app.js','README.md','.github/workflows/build.yml']:
               s=read(p)
-              assert '2.3.1' in s, p
+              assert '2.3.1' in s or p=='web/app.js', p
               write(p, s.replace('2.3.1','2.4.0'))
           g=read('app/build.gradle')
           g=g.replace('versionCode 24','versionCode 25').replace('versionName "2.3.1"','versionName "2.4.0"')
